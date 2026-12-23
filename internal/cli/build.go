@@ -294,50 +294,57 @@ type buildGetResult struct {
 
 func newBuildGetCmd(app *App, out *outFlags) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "get BUILD_ID",
-		Short: "Show a build",
-		Args:  cobra.ExactArgs(1),
+		Use:     "get BUILD_ID",
+		Aliases: []string{"status", "show"},
+		Short:   "Show a build",
+		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			id, err := parseBuildID(args)
 			if err != nil {
 				return err
 			}
-			c, err := app.ReadClient()
-			if err != nil {
-				return err
-			}
-			b, err := c.GetBuild(cmd.Context(), id)
-			if err != nil {
-				return err
-			}
-			chroots, err := c.ListBuildChroots(cmd.Context(), id)
-			if err != nil {
-				return err
-			}
-			if isHuman(cmd, out) {
-				t := render.NewTable("FIELD", "VALUE")
-				t.Add("ID", fmt.Sprintf("%d", b.ID))
-				t.Add("Project", b.OwnerName+"/"+b.ProjectName)
-				t.Add("Package", b.PackageName())
-				t.Add("State", b.State)
-				if err := renderResult(cmd, out, t); err != nil {
-					return err
-				}
-				if len(chroots) == 0 {
-					return nil
-				}
-				sort.Slice(chroots, func(i, j int) bool { return chroots[i].Chroot < chroots[j].Chroot })
-				fmt.Fprintln(cmd.OutOrStdout())
-				ct := render.NewTable("CHROOT", "STATE")
-				for _, ch := range chroots {
-					ct.Add(ch.Chroot, ch.State)
-				}
-				return renderResult(cmd, out, ct)
-			}
-			return renderResult(cmd, out, buildGetResult{Build: b, Chroots: chroots})
+			_, err = showBuild(cmd, app, out, id)
+			return err
 		},
 	}
 	return cmd
+}
+
+// showBuild prints a build with its per-chroot states.
+func showBuild(cmd *cobra.Command, app *App, out *outFlags, id int) (*copr.Build, error) {
+	c, err := app.ReadClient()
+	if err != nil {
+		return nil, err
+	}
+	b, err := c.GetBuild(cmd.Context(), id)
+	if err != nil {
+		return nil, err
+	}
+	chroots, err := c.ListBuildChroots(cmd.Context(), id)
+	if err != nil {
+		return nil, err
+	}
+	if isHuman(cmd, out) {
+		t := render.NewTable("FIELD", "VALUE")
+		t.Add("ID", fmt.Sprintf("%d", b.ID))
+		t.Add("Project", b.OwnerName+"/"+b.ProjectName)
+		t.Add("Package", b.PackageName())
+		t.Add("State", b.State)
+		if err := renderResult(cmd, out, t); err != nil {
+			return nil, err
+		}
+		if len(chroots) == 0 {
+			return b, nil
+		}
+		sort.Slice(chroots, func(i, j int) bool { return chroots[i].Chroot < chroots[j].Chroot })
+		fmt.Fprintln(cmd.OutOrStdout())
+		ct := render.NewTable("CHROOT", "STATE")
+		for _, ch := range chroots {
+			ct.Add(ch.Chroot, ch.State)
+		}
+		return b, renderResult(cmd, out, ct)
+	}
+	return b, renderResult(cmd, out, buildGetResult{Build: b, Chroots: chroots})
 }
 
 func newBuildListCmd(app *App, out *outFlags) *cobra.Command {

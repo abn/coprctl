@@ -1,7 +1,7 @@
 ---
 type: Guide
 title: Contributor guide
-description: How to contribute to coprctl: conventions, workflow, and verification.
+description: "How to contribute to coprctl: conventions, workflow, and verification."
 status: stable
 ---
 

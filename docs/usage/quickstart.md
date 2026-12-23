@@ -1,7 +1,7 @@
 ---
 type: Guide
 title: Quick start
-description: First steps with coprctl: install, authenticate, and run a first build.
+description: "First steps with coprctl: install, authenticate, and run a first build."
 status: stable
 ---
 

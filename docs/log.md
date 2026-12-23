@@ -18,6 +18,9 @@ or implementation milestones; repository changes belong in the commit history.
   `copr-cli` verbs are handled.
 * **Update**: The agent contract says how MCP tiers are assigned and enforced,
   how tools take arguments, and how a failed command is returned.
+* **Update**: Quoted the descriptions of the quick start, manifest and
+  contributor guides. An unquoted colon made their front matter unreadable, so
+  the rendered pages lost their type, status and description.
 * **Update**: ADR 0008 and the quick start no longer say that a chroot past its
   distribution EOL refuses builds: the catalog lists only chroots the instance
   still builds for.

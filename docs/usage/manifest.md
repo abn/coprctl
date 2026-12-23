@@ -1,7 +1,7 @@
 ---
 type: Guide
 title: The copr.yaml manifest
-description: Declarative project and package state: the schema, the declared-only apply rule, and what diff and export can verify.
+description: "Declarative project and package state: the schema, the declared-only apply rule, and what diff and export can verify."
 status: stable
 ---
 

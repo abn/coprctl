@@ -26,7 +26,7 @@ func newBuildWatchCmd(app *App, out *outFlags) *cobra.Command {
 			if until != untilTerminal && !copr.IsTerminal(until) {
 				return cerr.Usage(fmt.Sprintf("--until %q is not succeeded, failed, canceled, skipped, or terminal", until))
 			}
-			ids, err := parseBuildIDs(args)
+			ids, err := parseBuildIDs(app, args)
 			if err != nil {
 				return err
 			}

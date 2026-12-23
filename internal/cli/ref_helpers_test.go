@@ -35,7 +35,7 @@ func testAppWithProfile(t *testing.T, username string) *App {
 func testCmd() *cobra.Command { return &cobra.Command{} }
 
 func TestParseBuildRef(t *testing.T) {
-	r, err := parseBuildRef([]string{"123"})
+	r, err := parseBuildRef(NewApp(), []string{"123"})
 	if err != nil {
 		t.Fatalf("parseBuildRef: %v", err)
 	}
@@ -46,7 +46,7 @@ func TestParseBuildRef(t *testing.T) {
 
 func TestParseBuildRefRejectsNonBuild(t *testing.T) {
 	for _, in := range []string{"owner/proj", "owner/proj/pkg", "123/fedora-40-x86_64"} {
-		_, err := parseBuildRef([]string{in})
+		_, err := parseBuildRef(NewApp(), []string{in})
 		if err == nil {
 			t.Errorf("parseBuildRef(%q) expected an error", in)
 			continue
@@ -58,7 +58,7 @@ func TestParseBuildRefRejectsNonBuild(t *testing.T) {
 }
 
 func TestParseBuildChrootRef(t *testing.T) {
-	r, err := parseBuildChrootRef([]string{"123/fedora-40-x86_64"})
+	r, err := parseBuildChrootRef(NewApp(), []string{"123/fedora-40-x86_64"})
 	if err != nil {
 		t.Fatalf("parseBuildChrootRef: %v", err)
 	}
@@ -68,7 +68,7 @@ func TestParseBuildChrootRef(t *testing.T) {
 }
 
 func TestParseBuildChrootRefRejectsBuild(t *testing.T) {
-	_, err := parseBuildChrootRef([]string{"123"})
+	_, err := parseBuildChrootRef(NewApp(), []string{"123"})
 	if err == nil {
 		t.Fatal("parseBuildChrootRef expected an error for a plain build id")
 	}
@@ -78,27 +78,27 @@ func TestParseBuildChrootRefRejectsBuild(t *testing.T) {
 }
 
 func TestParseBuildID(t *testing.T) {
-	id, err := parseBuildID([]string{"42"})
+	id, err := parseBuildID(NewApp(), []string{"42"})
 	if err != nil {
 		t.Fatalf("parseBuildID: %v", err)
 	}
 	if id != 42 {
 		t.Errorf("parseBuildID = %d, want 42", id)
 	}
-	if _, err := parseBuildID([]string{"owner/proj"}); cerr.ExitCodeFor(err) != cerr.ExitUsage {
+	if _, err := parseBuildID(NewApp(), []string{"owner/proj"}); cerr.ExitCodeFor(err) != cerr.ExitUsage {
 		t.Errorf("parseBuildID(owner/proj) exit code = %d, want %d", cerr.ExitCodeFor(err), cerr.ExitUsage)
 	}
 }
 
 func TestParseBuildIDs(t *testing.T) {
-	ids, err := parseBuildIDs([]string{"1", "2", "3"})
+	ids, err := parseBuildIDs(NewApp(), []string{"1", "2", "3"})
 	if err != nil {
 		t.Fatalf("parseBuildIDs: %v", err)
 	}
 	if !reflect.DeepEqual(ids, []int{1, 2, 3}) {
 		t.Errorf("parseBuildIDs = %v, want [1 2 3]", ids)
 	}
-	if _, err := parseBuildIDs([]string{"1", "owner/proj"}); err == nil {
+	if _, err := parseBuildIDs(NewApp(), []string{"1", "owner/proj"}); err == nil {
 		t.Error("parseBuildIDs expected an error for a non-build ref")
 	}
 }

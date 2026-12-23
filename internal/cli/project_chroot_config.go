@@ -16,7 +16,7 @@ func newProjectChrootGetCmd(app *App, out *outFlags) *cobra.Command {
 		Short: "Show the generated build config for a project chroot",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			r, err := parseReference(args[0], &ref.Options{ForceChroot: true})
+			r, err := parseReference(app, args[0], &ref.Options{ForceChroot: true})
 			if err != nil {
 				return err
 			}

@@ -24,7 +24,7 @@ func newBuildDownloadCmd(app *App, out *outFlags) *cobra.Command {
 		Short: "Download a build's artifacts",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			id, err := parseBuildID(args)
+			id, err := parseBuildID(app, args)
 			if err != nil {
 				return err
 			}

@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/abn/coprctl/internal/cerr"
+	"github.com/abn/coprctl/internal/ref"
 )
 
 // migrationTable maps copr-cli verbs to their coprctl equivalent.
@@ -173,6 +174,9 @@ func migrateFlags(cmd *cobra.Command, path string, args []string) (positionals, 
 	if name != "" {
 		if len(positionals) == 0 {
 			return nil, nil, cerr.Usage(fmt.Sprintf("no project given for package %q", name))
+		}
+		if _, _, ok := ref.FromURL(positionals[0]); ok {
+			positionals[0] = strings.TrimRight(positionals[0], "/") + "/package"
 		}
 		positionals[0] += "/" + name
 	}

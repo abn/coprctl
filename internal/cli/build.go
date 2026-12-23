@@ -159,7 +159,7 @@ func newBuildReproduceCmd(app *App, out *outFlags) *cobra.Command {
 		Short: "Print the local mock reproduction recipe from a build log",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			r, err := parseBuildChrootRef(args)
+			r, err := parseBuildChrootRef(app, args)
 			if err != nil {
 				return err
 			}
@@ -299,7 +299,7 @@ func newBuildGetCmd(app *App, out *outFlags) *cobra.Command {
 		Short:   "Show a build",
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			id, err := parseBuildID(args)
+			id, err := parseBuildID(app, args)
 			if err != nil {
 				return err
 			}
@@ -663,7 +663,7 @@ func newBuildCancelCmd(app *App, out *outFlags) *cobra.Command {
 		Short: "Cancel a build",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			id, err := parseBuildID(args)
+			id, err := parseBuildID(app, args)
 			if err != nil {
 				return err
 			}
@@ -694,7 +694,7 @@ func newBuildDeleteCmd(app *App, out *outFlags) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			ids, err := parseBuildIDs(args)
+			ids, err := parseBuildIDs(app, args)
 			if err != nil {
 				return err
 			}

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"strings"
 
@@ -154,8 +155,13 @@ func resolveRefOwner(cmd *cobra.Command, app *App, r ref.Ref) ref.Ref {
 	return r
 }
 
-// parseReference parses a reference; one that is malformed is a usage error.
-func parseReference(s string, opts *ref.Options) (ref.Ref, error) {
+// parseReference parses a reference or the URL of a Copr web page; one that is
+// malformed is a usage error.
+func parseReference(app *App, s string, opts *ref.Options) (ref.Ref, error) {
+	s, err := resolveURL(app, s)
+	if err != nil {
+		return ref.Ref{}, err
+	}
 	r, err := ref.Parse(s, opts)
 	if err != nil {
 		return r, cerr.Usage(err.Error()).
@@ -164,10 +170,29 @@ func parseReference(s string, opts *ref.Options) (ref.Ref, error) {
 	return r, nil
 }
 
+// resolveURL replaces the URL of a Copr web page with the reference it shows and
+// returns anything else unchanged. A page of another instance is an error, since
+// its reference would resolve to something else on this one.
+func resolveURL(app *App, s string) (string, error) {
+	host, r, ok := ref.FromURL(s)
+	if !ok {
+		return s, nil
+	}
+	base := instanceBase(app)
+	if u, err := url.Parse(base); err != nil || !strings.EqualFold(u.Host, host) {
+		return "", cerr.Usage(fmt.Sprintf("%s is on %s, but the active profile uses %s", s, host, base)).
+			WithHint("select the matching profile with --profile")
+	}
+	if r == "" {
+		return "", cerr.Usage(fmt.Sprintf("%s does not name a build, project, or package", s))
+	}
+	return r, nil
+}
+
 // parseRef parses a project-family reference. A bare project name defaults to
 // the effective username; build refs are passed through untouched.
 func parseRef(cmd *cobra.Command, app *App, s string) (ref.Ref, error) {
-	r, err := parseReference(s, nil)
+	r, err := parseReference(app, s, nil)
 	if err != nil {
 		return r, err
 	}
@@ -175,8 +200,8 @@ func parseRef(cmd *cobra.Command, app *App, s string) (ref.Ref, error) {
 }
 
 // parseBuildRef parses a reference and requires it to be a build.
-func parseBuildRef(args []string) (ref.Ref, error) {
-	r, err := parseReference(args[0], nil)
+func parseBuildRef(app *App, args []string) (ref.Ref, error) {
+	r, err := parseReference(app, args[0], nil)
 	if err != nil {
 		return r, err
 	}
@@ -187,8 +212,8 @@ func parseBuildRef(args []string) (ref.Ref, error) {
 }
 
 // parseBuildChrootRef parses a reference and requires it to be a build chroot.
-func parseBuildChrootRef(args []string) (ref.Ref, error) {
-	r, err := parseReference(args[0], nil)
+func parseBuildChrootRef(app *App, args []string) (ref.Ref, error) {
+	r, err := parseReference(app, args[0], nil)
 	if err != nil {
 		return r, err
 	}
@@ -199,8 +224,8 @@ func parseBuildChrootRef(args []string) (ref.Ref, error) {
 }
 
 // parseBuildID parses a build reference and returns its integer id.
-func parseBuildID(args []string) (int, error) {
-	r, err := parseBuildRef(args)
+func parseBuildID(app *App, args []string) (int, error) {
+	r, err := parseBuildRef(app, args)
 	if err != nil {
 		return 0, err
 	}
@@ -208,10 +233,10 @@ func parseBuildID(args []string) (int, error) {
 }
 
 // parseBuildIDs parses build references and returns their integer ids.
-func parseBuildIDs(args []string) ([]int, error) {
+func parseBuildIDs(app *App, args []string) ([]int, error) {
 	ids := make([]int, 0, len(args))
 	for _, a := range args {
-		id, err := parseBuildID([]string{a})
+		id, err := parseBuildID(app, []string{a})
 		if err != nil {
 			return nil, err
 		}
@@ -223,7 +248,7 @@ func parseBuildIDs(args []string) ([]int, error) {
 // parsePackageRef parses a reference requiring ForcePackage and defaults a bare
 // owner to the effective username.
 func parsePackageRef(cmd *cobra.Command, app *App, args []string) (ref.Ref, error) {
-	r, err := parseReference(args[0], &ref.Options{ForcePackage: true})
+	r, err := parseReference(app, args[0], &ref.Options{ForcePackage: true})
 	if err != nil {
 		return r, err
 	}

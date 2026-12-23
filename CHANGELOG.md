@@ -1,5 +1,31 @@
 # Changelog
 
+## [1.2.0](https://github.com/abn/coprctl/compare/v1.1.0...v1.2.0) (2026-12-23)
+
+
+### Features
+
+* **manifest:** diff runtime dependencies ([e874d26](https://github.com/abn/coprctl/commit/e874d26a9b710b872c1e40f8a3b37e1e5179e48d))
+* **package:** build DistGit sources from a fork ([1987595](https://github.com/abn/coprctl/commit/1987595b1edfdd792279941e144c368afc641cdb))
+* **project:** add fork options ([85fc19b](https://github.com/abn/coprctl/commit/85fc19b95271847ad84b958751849460a5c10f34))
+
+
+### Bug Fixes
+
+* **build:** follow the new rpm-upload format ([1a55176](https://github.com/abn/coprctl/commit/1a55176512c703fde9077bbbe9bea1327aad1b7f))
+* **build:** honour --chroot on every submit path ([1cd9e74](https://github.com/abn/coprctl/commit/1cd9e747de1a4505beb6fc7725bb0dc1061a9058))
+* **build:** only use SRPMs from the spec directory ([c6b91b0](https://github.com/abn/coprctl/commit/c6b91b03296338ffef6ddce4c488094adb8e24d2))
+* **chroot:** refresh Fedora EOL dates ([d37bc42](https://github.com/abn/coprctl/commit/d37bc42933a8b3f9d73c4e4427994634e476d20e))
+* **package:** send and read sources correctly ([404be98](https://github.com/abn/coprctl/commit/404be98c2b715bf1b128615a25066b4cd70f1303))
+* **project:** send the fork destination name ([9d26101](https://github.com/abn/coprctl/commit/9d26101ae79b74a1b613c4c3d0fc32f2a7048ef3))
+* **try:** rebuild the SRPM from the source stage ([#67](https://github.com/abn/coprctl/issues/67)) ([7858d68](https://github.com/abn/coprctl/commit/7858d68473dea74cf93a2ddbafb753b789193bc0))
+
+
+### Build & Packaging
+
+* **deps:** bump Go dependencies ([d4d01cb](https://github.com/abn/coprctl/commit/d4d01cb9d851df32d512477be05c3b975b5e64b7))
+* **deps:** bump golang.org/x/term ([9601239](https://github.com/abn/coprctl/commit/9601239fc45831cc46f263db2e22c8ac650a1d5e))
+
 ## [1.1.0](https://github.com/abn/coprctl/compare/v1.0.1...v1.1.0) (2026-09-20)
 
 

@@ -154,10 +154,20 @@ func resolveRefOwner(cmd *cobra.Command, app *App, r ref.Ref) ref.Ref {
 	return r
 }
 
+// parseReference parses a reference; one that is malformed is a usage error.
+func parseReference(s string, opts *ref.Options) (ref.Ref, error) {
+	r, err := ref.Parse(s, opts)
+	if err != nil {
+		return r, cerr.Usage(err.Error()).
+			WithHint("a reference is owner/project, owner/project/package, or a build id")
+	}
+	return r, nil
+}
+
 // parseRef parses a project-family reference. A bare project name defaults to
 // the effective username; build refs are passed through untouched.
 func parseRef(cmd *cobra.Command, app *App, s string) (ref.Ref, error) {
-	r, err := ref.Parse(s, nil)
+	r, err := parseReference(s, nil)
 	if err != nil {
 		return r, err
 	}
@@ -166,7 +176,7 @@ func parseRef(cmd *cobra.Command, app *App, s string) (ref.Ref, error) {
 
 // parseBuildRef parses a reference and requires it to be a build.
 func parseBuildRef(args []string) (ref.Ref, error) {
-	r, err := ref.Parse(args[0], nil)
+	r, err := parseReference(args[0], nil)
 	if err != nil {
 		return r, err
 	}
@@ -178,7 +188,7 @@ func parseBuildRef(args []string) (ref.Ref, error) {
 
 // parseBuildChrootRef parses a reference and requires it to be a build chroot.
 func parseBuildChrootRef(args []string) (ref.Ref, error) {
-	r, err := ref.Parse(args[0], nil)
+	r, err := parseReference(args[0], nil)
 	if err != nil {
 		return r, err
 	}
@@ -213,7 +223,7 @@ func parseBuildIDs(args []string) ([]int, error) {
 // parsePackageRef parses a reference requiring ForcePackage and defaults a bare
 // owner to the effective username.
 func parsePackageRef(cmd *cobra.Command, app *App, args []string) (ref.Ref, error) {
-	r, err := ref.Parse(args[0], &ref.Options{ForcePackage: true})
+	r, err := parseReference(args[0], &ref.Options{ForcePackage: true})
 	if err != nil {
 		return r, err
 	}

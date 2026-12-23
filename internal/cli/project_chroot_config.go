@@ -5,6 +5,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/abn/coprctl/internal/cerr"
 	"github.com/abn/coprctl/internal/ref"
 	"github.com/abn/coprctl/internal/render"
 )
@@ -15,13 +16,13 @@ func newProjectChrootGetCmd(app *App, out *outFlags) *cobra.Command {
 		Short: "Show the generated build config for a project chroot",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			r, err := ref.Parse(args[0], &ref.Options{ForceChroot: true})
+			r, err := parseReference(args[0], &ref.Options{ForceChroot: true})
 			if err != nil {
 				return err
 			}
 			r = resolveRefOwner(cmd, app, r)
 			if r.Kind != ref.KindProjectChroot {
-				return fmt.Errorf("expected a project chroot reference, got %q", args[0])
+				return cerr.Usage(fmt.Sprintf("expected a project chroot reference, got %q", args[0]))
 			}
 			c, err := app.ReadClient()
 			if err != nil {

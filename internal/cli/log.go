@@ -72,21 +72,33 @@ func newLogFailuresCmd(app *App, out *outFlags) *cobra.Command {
 	return cmd
 }
 
-// consumeEvents drains the bus until done is closed, printing JSONL lines for
-// log events and state changes. A write failure returns immediately.
+// consumeEvents prints log events and state changes as JSON lines until done is
+// closed and the bus is drained. A write failure returns immediately.
 func consumeEvents(ctx context.Context, ch chan events.Event, done <-chan struct{}, grep string, w io.Writer) error {
+	print := func(ev events.Event) error {
+		if grep != "" && ev.Kind == events.KindLogLine && !strings.Contains(ev.Line, grep) {
+			return nil
+		}
+		return printEvent(w, ev)
+	}
 	for {
 		select {
 		case <-done:
-			return nil
+			for {
+				select {
+				case ev := <-ch:
+					if err := print(ev); err != nil {
+						return err
+					}
+				default:
+					return nil
+				}
+			}
 		case ev, ok := <-ch:
 			if !ok {
 				return nil
 			}
-			if grep != "" && ev.Kind == events.KindLogLine && !strings.Contains(ev.Line, grep) {
-				continue
-			}
-			if err := printEvent(w, ev); err != nil {
+			if err := print(ev); err != nil {
 				return err
 			}
 		case <-ctx.Done():

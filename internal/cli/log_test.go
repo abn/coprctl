@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -8,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/abn/coprctl/internal/cerr"
+	"github.com/abn/coprctl/internal/events"
 )
 
 // failureServer serves one chroot per entry; the value is the HTTP status its
@@ -119,5 +122,50 @@ func TestLogFailuresOfSourceBuild(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// Tailing a finished build prints its whole log and returns.
+func TestLogTailOfFinishedBuild(t *testing.T) {
+	const lines = 500
+	log := gzipped(t, strings.Repeat("a line\n", lines))
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api_3/build-chroot/list":
+			_ = json.NewEncoder(w).Encode(map[string]any{"items": []any{
+				map[string]any{"name": "a", "state": "succeeded", "result_url": srv.URL + "/a"},
+			}})
+		case "/api_3/build/7":
+			_ = json.NewEncoder(w).Encode(map[string]any{"id": 7, "state": "succeeded"})
+		default:
+			_, _ = w.Write(log)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	out, _, err := runRoot(t, srv.URL, "log", "tail", "7")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Count(out, "a line"); got != lines {
+		t.Errorf("printed %d of %d lines", got, lines)
+	}
+}
+
+// The stream can end while lines are still queued.
+func TestConsumeEventsDrainsTheQueue(t *testing.T) {
+	const lines = 100
+	ch := make(chan events.Event, lines)
+	for range lines {
+		ch <- events.Event{Kind: events.KindLogLine, Line: "a line"}
+	}
+	done := make(chan struct{})
+	close(done)
+	var out bytes.Buffer
+	if err := consumeEvents(context.Background(), ch, done, "", &out); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Count(out.String(), "a line"); got != lines {
+		t.Errorf("printed %d of %d queued lines", got, lines)
 	}
 }

@@ -69,7 +69,6 @@ func (t *Tailer) ResolveBuildChroots(ctx context.Context, buildID int) ([]string
 func (t *Tailer) Run(ctx context.Context, targets []Target) error {
 	// A done channel signals streams to drain when the build is terminal.
 	done := make(chan struct{})
-	defer close(done)
 
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, t.MaxStreams)
@@ -89,7 +88,8 @@ func (t *Tailer) Run(ctx context.Context, targets []Target) error {
 		}(tg)
 	}
 
-	// Terminate streams once the build is terminal (unless following).
+	// Terminate streams once the build is terminal (unless following). Nothing
+	// else closes done: every other exit cancels ctx.
 	if !t.Follow {
 		go func() {
 			select {

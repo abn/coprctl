@@ -36,6 +36,8 @@ type Project struct {
 	RepoPriority               int               `json:"repo_priority"`
 	Storage                    string            `json:"storage"`
 	UnlistedOnHomepage         bool              `json:"unlisted_on_hp"`
+	// RuntimeDependencies is nil when the instance predates the field.
+	RuntimeDependencies []string `json:"runtime_dependencies"`
 }
 
 // ProjectList is the list result.

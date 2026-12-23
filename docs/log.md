@@ -14,6 +14,8 @@ or implementation milestones; repository changes belong in the commit history.
 * **Update**: The submitting-builds guide says that `--chroot` applies to SRPM
   uploads, and the upstream sources page records that the swagger can name a
   request field the server does not read.
+* **Update**: The manifest guide lists `runtimeDependencies` as readable, now
+  that the API returns it.
 
 ## 2026-09-20
 

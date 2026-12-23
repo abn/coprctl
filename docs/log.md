@@ -11,6 +11,9 @@ or implementation milestones; repository changes belong in the commit history.
   still builds for.
 * **Update**: The submitting-builds guide says to keep `--from` sources inside
   the spec directory, and which backends need a trusted spec.
+* **Update**: The submitting-builds guide says that `--chroot` applies to SRPM
+  uploads, and the upstream sources page records that the swagger can name a
+  request field the server does not read.
 
 ## 2026-09-20
 

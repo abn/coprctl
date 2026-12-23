@@ -2,6 +2,8 @@ package events
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/abn/coprctl/internal/copr"
@@ -48,25 +50,25 @@ func (p *PollSource) pollOnce(ctx context.Context, bus *Bus, prev map[int]map[st
 		if prev[id] == nil {
 			prev[id] = map[string]string{}
 		}
+		// Chroot states go first, since a consumer stops at the final build
+		// state. On a degraded fetch the per-chroot fallback maps every chroot
+		// name to the build rollup, so emitting it would re-publish chroot
+		// events that flip with the rollup each poll.
+		if b.Builds != nil {
+			states := b.ChrootStates()
+			for _, chroot := range slices.Sorted(maps.Keys(states)) {
+				if state := states[chroot]; prev[id][chroot] != state {
+					bus.Publish(Event{Kind: KindChrootState, BuildID: id, Chroot: chroot,
+						State: state, Prev: prev[id][chroot]})
+					prev[id][chroot] = state
+				}
+			}
+		}
 		// Whole-build server rollup state change.
 		if prev[id]["_state"] != b.State {
 			bus.Publish(Event{Kind: KindBuildState, BuildID: id, State: b.State,
 				Prev: prev[id]["_state"]})
 			prev[id]["_state"] = b.State
-		}
-		// On a degraded fetch the per-chroot fallback maps every chroot name to
-		// the build rollup, so emitting it would re-publish chroot events that
-		// flip with the rollup each poll. Emit build-level state only.
-		if b.Builds == nil {
-			continue
-		}
-		// Per-chroot state changes.
-		for chroot, state := range b.ChrootStates() {
-			if prev[id][chroot] != state {
-				bus.Publish(Event{Kind: KindChrootState, BuildID: id, Chroot: chroot,
-					State: state, Prev: prev[id][chroot]})
-				prev[id][chroot] = state
-			}
 		}
 	}
 }

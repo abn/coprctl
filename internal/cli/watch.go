@@ -88,11 +88,11 @@ func printWatchEvent(w io.Writer, ev events.Event, out *outFlags) error {
 	if out.format == "jsonl" || len(out.fieldList()) > 0 {
 		return printEvent(w, ev, out.fieldList())
 	}
+	subject := fmt.Sprintf("build %d", ev.BuildID)
 	if ev.Chroot != "" {
-		_, err := fmt.Fprintf(w, "build %d %s: %s -> %s\n", ev.BuildID, ev.Chroot, ev.Prev, ev.State)
-		return err
+		subject += " " + ev.Chroot
 	}
-	_, err := fmt.Fprintf(w, "build %d: %s\n", ev.BuildID, ev.State)
+	_, err := fmt.Fprintf(w, "%s: %s\n", subject, ev.State)
 	return err
 }
 

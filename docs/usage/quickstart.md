@@ -99,6 +99,18 @@ coprctl log failures 10653539
 `build watch` takes several build ids and returns once all of them finish. It
 exits 4 if any build failed or was canceled, so it can gate a script.
 
+With a project or package instead of an id, it watches the builds that are
+still running. To wait for a build that a push is about to trigger, note the
+newest id first, so an older build is never mistaken for the new one:
+
+```bash
+last=$(coprctl build list you/mypkg --limit 1 --output json | jq '.[0].id // 0')
+git push --follow-tags
+coprctl build watch you/mypkg --after "$last" --timeout 1h
+```
+
+It exits 11 when the timeout passes first.
+
 ## Declarative from here
 
 For repeatable projects, put the state in a `copr.yaml` manifest and reconcile:

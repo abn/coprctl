@@ -7,7 +7,8 @@ or implementation milestones; repository changes belong in the commit history.
 ## 2026-12-23
 
 * **Update**: The quick start and the debugging guide say how `build watch` and
-  `build submit --watch` report a failed or canceled build.
+  `build submit --watch` report a failed or canceled build, and how to wait for
+  the build a push triggers.
 * **Update**: The debugging guide covers builds whose logs Copr already pruned.
 * **Update**: The agent contract and the CLI grammar describe what `--fields`
   selects.

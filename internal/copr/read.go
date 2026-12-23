@@ -300,6 +300,27 @@ func (c *Client) ListBuilds(ctx context.Context, owner, project, pkg string, lim
 	})
 }
 
+// ListBuildsWhile lists builds, newest first, for as long as more returns true
+// for a page. pkg optionally filters by package name.
+func (c *Client) ListBuildsWhile(ctx context.Context, owner, project, pkg string, more func(page []Build) bool) ([]Build, error) {
+	q := projectQuery(owner, project)
+	if pkg != "" {
+		q.Set("packagename", pkg)
+	}
+	done := false
+	return paginate(q, 0, func(q url.Values) ([]Build, error) {
+		if done {
+			return nil, nil
+		}
+		var bl BuildList
+		if err := c.Get(ctx, "/build/list", q, &bl); err != nil {
+			return nil, err
+		}
+		done = !more(bl.Items)
+		return bl.Items, nil
+	})
+}
+
 // SourceDict is a stored source definition. Most values are strings, but some
 // source types store lists, such as python_versions for PyPI.
 type SourceDict map[string]any

@@ -83,12 +83,15 @@ Event kinds include `build.state`, `chroot.state`, `log.line`,
   tiered into read (default), write (`--allow-write`), and destructive
   (`--allow-destructive`, which includes write). A command that is not known to
   be read-only counts as write, and the server refuses a call above its tier.
-  Commands that need a terminal, such as `auth login`, are not offered. Each tool declares the command's flags as
-  arguments and its positionals as the array `args`. `--reveal` is left out so
-  secrets stay out of a model's context. The server runs locally as the user
-  who starts it, so the write tier includes local work: `try` and `build srpm`
-  build a spec on this machine, and uploads read local files. A failed command
-  is a result with `isError` set, holding its output and the error object.
+  Commands that need a terminal, such as `auth login`, are not offered. Each
+  tool declares the command's flags as arguments and its positionals as the
+  array `args`. `--reveal` is left out so secrets stay out of a model's
+  context. `build watch` gives up after 10 minutes unless `timeout` says
+  otherwise, because the server handles one call at a time. The server runs
+  locally as the user who starts it, so the write tier includes local work:
+  `try` and `build srpm` build a spec on this machine, and uploads read local
+  files. A failed command is a result with `isError` set, holding its output
+  and the error object.
 - **`coprctl skill print` / `install`** ship agent skills. The `coprctl` skill
   is generated from the registry; `coprctl-debug` adds the debugging workflow.
   `skill install` writes each skill to a `SKILL.md` under a skills root. With

@@ -19,11 +19,23 @@ func TestForkProjectPayload(t *testing.T) {
 	})
 	c := New(srv.URL, TokenAuth("l", "t"))
 
-	if err := c.ForkProject(context.Background(), "src", "proj", "dst", "renamed"); err != nil {
+	if err := c.ForkProject(context.Background(), "src", "proj", "dst", "renamed", ForkOptions{}); err != nil {
 		t.Fatalf("fork: %v", err)
 	}
 	// The fork form reads "name" and defaults it to the source project name.
 	if body["name"] != "renamed" || body["ownername"] != "dst" {
 		t.Errorf("body = %v, want name=renamed ownername=dst", body)
+	}
+	for _, key := range []string{"confirm", "fork_all"} {
+		if _, ok := body[key]; ok {
+			t.Errorf("%s sent without being asked for: %v", key, body)
+		}
+	}
+
+	if err := c.ForkProject(context.Background(), "src", "proj", "dst", "renamed", ForkOptions{Confirm: true, AllBuilds: true}); err != nil {
+		t.Fatalf("fork: %v", err)
+	}
+	if body["confirm"] != true || body["fork_all"] != true {
+		t.Errorf("body = %v, want confirm and fork_all", body)
 	}
 }

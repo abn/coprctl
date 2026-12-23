@@ -220,11 +220,26 @@ func (c *Client) RegenerateRepos(ctx context.Context, owner, project string) err
 		fmt.Sprintf("/project/regenerate-repos/%s/%s", owner, project), nil, nil)
 }
 
+// ForkOptions carries the optional fork settings.
+type ForkOptions struct {
+	// Confirm allows forking into a destination project that already exists.
+	Confirm bool
+	// AllBuilds copies every successful build instead of only the latest one
+	// per package and chroot.
+	AllBuilds bool
+}
+
 // ForkProject copies a project.
-func (c *Client) ForkProject(ctx context.Context, srcOwner, srcProject, dstOwner, dstProject string) error {
+func (c *Client) ForkProject(ctx context.Context, srcOwner, srcProject, dstOwner, dstProject string, opts ForkOptions) error {
 	payload := map[string]any{"name": dstProject}
 	if dstOwner != "" {
 		payload["ownername"] = dstOwner
+	}
+	if opts.Confirm {
+		payload["confirm"] = true
+	}
+	if opts.AllBuilds {
+		payload["fork_all"] = true
 	}
 	return c.doJSON(ctx, http.MethodPost,
 		fmt.Sprintf("/project/fork/%s/%s", srcOwner, srcProject), payload, nil)

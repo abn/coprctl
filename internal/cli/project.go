@@ -312,6 +312,7 @@ func newProjectDeleteCmd(app *App, out *outFlags) *cobra.Command {
 
 func newProjectForkCmd(app *App, out *outFlags) *cobra.Command {
 	var yes *bool
+	var opts copr.ForkOptions
 	cmd := &cobra.Command{
 		Use:   "fork SRC DST",
 		Short: "Fork a project",
@@ -332,12 +333,14 @@ func newProjectForkCmd(app *App, out *outFlags) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if err := c.ForkProject(cmd.Context(), src.Owner, src.Project, dst.Owner, dst.Project); err != nil {
+			if err := c.ForkProject(cmd.Context(), src.Owner, src.Project, dst.Owner, dst.Project, opts); err != nil {
 				return err
 			}
 			return renderResult(cmd, out, map[string]any{"forked": src.String() + " -> " + dst.String()})
 		},
 	}
+	cmd.Flags().BoolVar(&opts.Confirm, "confirm", false, "fork into a destination project that already exists")
+	cmd.Flags().BoolVar(&opts.AllBuilds, "all-builds", false, "copy every successful build, not only the latest per package and chroot (slow)")
 	yes = addYesFlag(cmd, yesHelp, true)
 	return cmd
 }

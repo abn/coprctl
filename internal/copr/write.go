@@ -224,7 +224,7 @@ func (c *Client) RegenerateRepos(ctx context.Context, owner, project string) err
 
 // ForkProject copies a project.
 func (c *Client) ForkProject(ctx context.Context, srcOwner, srcProject, dstOwner, dstProject string) error {
-	payload := map[string]any{"projectname": dstProject}
+	payload := map[string]any{"name": dstProject}
 	if dstOwner != "" {
 		payload["ownername"] = dstOwner
 	}

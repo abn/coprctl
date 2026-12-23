@@ -53,9 +53,8 @@ single build is a one-element array, so a script reads `.[0]`.
 
 ## Upload and local source RPMs
 
-`--source upload --upload PATH` uploads a local SRPM. The chroot set comes from
-the SRPM itself, so `--chroot` is ignored there, but the generic options still
-apply.
+`--source upload --upload PATH` uploads a local SRPM. `--chroot` and the generic
+options apply as they do for every other source.
 
 `--from ./rpm` builds a source RPM locally from a spec directory (via the
 container, native, or mock backend) and uploads it in one step:

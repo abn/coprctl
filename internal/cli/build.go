@@ -493,7 +493,7 @@ func newBuildSubmitCmd(app *App, out *outFlags) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				b, err := c.UploadBuild(cmd.Context(), r.Owner, r.Project, srpm, effDir, opts)
+				b, err := c.UploadBuild(cmd.Context(), r.Owner, r.Project, srpm, effDir, *chroots, opts)
 				if err != nil {
 					return err
 				}
@@ -513,8 +513,6 @@ func newBuildSubmitCmd(app *App, out *outFlags) *cobra.Command {
 				return nil
 			}
 
-			// Upload builds take the SRPM as a multipart payload; the chroot
-			// set comes from the SRPM itself, so there is no per-chroot JSON.
 			if copr.SourceType(src.sourceType) == copr.SourceUpload {
 				if src.uploadPath == "" {
 					return cerr.Usage("--upload is required for upload source")
@@ -522,10 +520,7 @@ func newBuildSubmitCmd(app *App, out *outFlags) *cobra.Command {
 				if _, statErr := os.Stat(src.uploadPath); statErr != nil {
 					return fmt.Errorf("path %q not found; pass a local SRPM", src.uploadPath)
 				}
-				if len(*chroots) > 0 {
-					fmt.Fprintf(cmd.ErrOrStderr(), "note: upload builds build in the chroots declared by the SRPM; --chroot is ignored\n")
-				}
-				b, err := c.UploadBuild(cmd.Context(), r.Owner, r.Project, src.uploadPath, effDir, opts)
+				b, err := c.UploadBuild(cmd.Context(), r.Owner, r.Project, src.uploadPath, effDir, *chroots, opts)
 				if err != nil {
 					return err
 				}

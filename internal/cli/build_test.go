@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -95,7 +96,7 @@ func TestBuildRebuildOnlyFailed(t *testing.T) {
 				},
 				"meta": copr.Meta{Limit: 100, Offset: 0, Order: "id", OrderType: "ASC"},
 			})
-		case r.Method == http.MethodPost && r.URL.Path == "/api_3/build/create/scm":
+		case r.Method == http.MethodPost && r.URL.Path == "/api_3/package/build":
 			gotBody, _ = io.ReadAll(r.Body)
 			json.NewEncoder(w).Encode(map[string]any{"id": 999, "state": "pending"})
 		default:
@@ -119,9 +120,9 @@ func TestBuildRebuildOnlyFailed(t *testing.T) {
 	if err := json.Unmarshal(gotBody, &sent); err != nil {
 		t.Fatalf("decode submitted body: %v", err)
 	}
-	chroots, _ := sent["chroot_names"].([]any)
+	chroots, _ := sent["chroots"].([]any)
 	if len(chroots) != 1 || chroots[0] != "epel-9-x86_64" {
-		t.Errorf("chroot_names = %v, want exactly the failed chroot epel-9-x86_64", sent["chroot_names"])
+		t.Errorf("chroots = %v, want exactly the failed chroot epel-9-x86_64", sent["chroots"])
 	}
 }
 
@@ -336,7 +337,7 @@ func TestBuildRebuildKeepsRebuiltChrootsRow(t *testing.T) {
 				},
 				"meta": copr.Meta{Limit: 100, Offset: 0, Order: "id", OrderType: "ASC"},
 			})
-		case r.Method == http.MethodPost && r.URL.Path == "/api_3/build/create/scm":
+		case r.Method == http.MethodPost && r.URL.Path == "/api_3/package/build":
 			json.NewEncoder(w).Encode(map[string]any{"id": 999, "state": "pending"})
 		default:
 			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
@@ -367,11 +368,18 @@ func TestBuildRebuildKeepsRebuiltChrootsRow(t *testing.T) {
 func TestBuildSubmitUploadRoutesToUploadBuild(t *testing.T) {
 	var path, ct string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet { // chroot catalog lookup
+			json.NewEncoder(w).Encode(map[string]string{"fedora-rawhide-x86_64": ""})
+			return
+		}
 		path = r.URL.Path
 		ct = r.Header.Get("Content-Type")
 		body, _ := io.ReadAll(r.Body)
 		if !strings.Contains(string(body), `name="json"`) || !strings.Contains(string(body), `name="pkgs"`) {
 			t.Errorf("multipart body missing json/pkgs parts")
+		}
+		if !strings.Contains(string(body), `"chroots":["fedora-rawhide-x86_64"]`) {
+			t.Errorf("multipart body does not carry the --chroot selection")
 		}
 		w.WriteHeader(http.StatusOK)
 		json.NewEncoder(w).Encode(map[string]any{"id": 99, "state": "pending"})
@@ -390,7 +398,7 @@ func TestBuildSubmitUploadRoutesToUploadBuild(t *testing.T) {
 	var buf bytes.Buffer
 	cmd.SetOut(&buf)
 	cmd.SetErr(io.Discard)
-	cmd.SetArgs([]string{"submit", "owner/proj", "--source", "upload", "--upload", srpm, "--output", "json"})
+	cmd.SetArgs([]string{"submit", "owner/proj", "--source", "upload", "--upload", srpm, "--chroot", "fedora-rawhide-x86_64", "--output", "json"})
 	if err := cmd.Execute(); err != nil {
 		t.Fatalf("execute: %v", err)
 	}
@@ -399,6 +407,50 @@ func TestBuildSubmitUploadRoutesToUploadBuild(t *testing.T) {
 	}
 	if !strings.Contains(ct, "multipart/form-data") {
 		t.Errorf("Content-Type = %q, want multipart/form-data", ct)
+	}
+}
+
+func TestBuildSubmitFromSendsChroots(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses shell scripts as the native build tools")
+	}
+	bin := t.TempDir()
+	for _, tool := range []string{"spectool", "rpmbuild"} {
+		if err := os.WriteFile(filepath.Join(bin, tool), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", bin)
+	dir := t.TempDir()
+	for _, name := range []string{"x.spec", "x.src.rpm"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var upload string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet { // chroot catalog lookup
+			json.NewEncoder(w).Encode(map[string]string{"fedora-rawhide-x86_64": ""})
+			return
+		}
+		body, _ := io.ReadAll(r.Body)
+		upload = string(body)
+		json.NewEncoder(w).Encode(map[string]any{"id": 99, "state": "pending"})
+	}))
+	defer srv.Close()
+
+	app := NewApp()
+	app.client = copr.New(srv.URL, nil)
+	cmd := newBuildCmd(app)
+	cmd.SetOut(io.Discard)
+	cmd.SetErr(io.Discard)
+	cmd.SetArgs([]string{"submit", "owner/proj", "--from", dir, "--runtime", "native", "--chroot", "fedora-rawhide-x86_64"})
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("execute: %v", err)
+	}
+	if !strings.Contains(upload, `"chroots":["fedora-rawhide-x86_64"]`) {
+		t.Error("the --from upload does not carry the --chroot selection")
 	}
 }
 

@@ -128,3 +128,46 @@ func TestStatusOfBuild(t *testing.T) {
 		{"status 8 --quiet", "/build/8", cerr.ExitBuildFailed},
 	})
 }
+
+func TestCoprCliReadsRun(t *testing.T) {
+	checkReads(t, []readCase{
+		{"list-builds o/p", "/build/list o p", 0},
+		{"list-builds --output-format json o/p", "/build/list o p", 0},
+		{"get-package --name x o/p", "/package/list o p", 0},
+		{"get-package o/p --name=x --output-format=text-row", "/package/list o p", 0},
+		{"--config /nonexistent list-packages o/p", "/package/list o p", 0},
+		{"get o/p", "/project/ o p", 0},
+	})
+}
+
+// Writes name the replacement and do nothing. --yes stays the caller's.
+func TestCoprCliWritesAreExplained(t *testing.T) {
+	checkUsageErrors(t, []usageCase{
+		{"delete-build 7", "coprctl build delete 7"},
+		{"build-package --name x o/p --nowait", "coprctl build rebuild o/p/x"},
+		{"buildscm o/p --clone-url https://example.org/x.git", "coprctl build submit o/p --source scm --clone-url https://example.org/x.git"},
+		{"build o/p x.src.rpm", "coprctl build submit o/p --source upload --upload x.src.rpm"},
+		{"build o/p https://example.org/x.src.rpm", "coprctl build submit o/p --source url --url https://example.org/x.src.rpm"},
+		{"create o/p --unlisted-on-hp maybe --bogus", "coprctl project create --help"},
+	})
+}
+
+func TestCoprCliVerbHelp(t *testing.T) {
+	out, _, err := runRoot(t, "http://127.0.0.1:0", "list-builds", "--help")
+	if err != nil || !strings.Contains(out, "coprctl build list") {
+		t.Errorf("err = %v, output:\n%s", err, out)
+	}
+}
+
+// Every migration target must be a real command.
+func TestMigrationTargetsExist(t *testing.T) {
+	paths := map[string]bool{}
+	for _, l := range leafCommands(Root(NewApp())) {
+		paths[l.path] = true
+	}
+	for verb, target := range migrationTable {
+		if !paths[targetPath(target)] {
+			t.Errorf("%s maps to %q, which is not a command", verb, target)
+		}
+	}
+}

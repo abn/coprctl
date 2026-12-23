@@ -15,6 +15,15 @@ The full, up-to-date command tree is generated from the command registry and
 lives in [the command reference](../reference/commands.md). This page covers
 the grammar, the global flags, and the output model.
 
+## Habits from copr-cli
+
+A `copr-cli` verb works in place of a resource. `coprctl list-builds
+OWNER/PROJECT` runs `coprctl build list`, and so does every other verb that only
+reads. A verb that changes something does nothing, prints the coprctl command to
+run, and exits 2, because the two tools differ in what they confirm and wait
+for. `coprctl compat copr-cli VERB ARGS` prints the translation of either kind.
+An invocation that has no equivalent names the closest command instead.
+
 ## Global flags
 
 These flags apply to every command:

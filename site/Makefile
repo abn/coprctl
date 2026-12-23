@@ -20,4 +20,4 @@ test: ## Run renderer tests
 	go test ./...
 
 clean: ## Remove generated output and build artefacts
-	rm -rf wiki bin
+	rm -rf wiki bin sitemap.xml llms.txt

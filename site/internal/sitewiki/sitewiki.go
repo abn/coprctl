@@ -118,6 +118,9 @@ func (r *Renderer) RenderAll(docsRoot, out string) error {
 	if err := os.WriteFile(filepath.Join(dir, "search-index.json"), entries, 0o644); err != nil {
 		return err
 	}
+	if err := r.writeLLMs(out); err != nil {
+		return err
+	}
 	return r.writeSitemap(out)
 }
 

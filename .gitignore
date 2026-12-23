@@ -9,6 +9,7 @@
 # Site: generated wiki (rendered from docs/ by make site in site/)
 /site/wiki/
 /site/sitemap.xml
+/site/llms.txt
 /site/bin/
 
 # Build tooling output

@@ -1,5 +1,40 @@
 # Changelog
 
+## [1.3.0](https://github.com/abn/coprctl/compare/v1.2.0...v1.3.0) (2026-12-23)
+
+
+### Features
+
+* **build:** watch the builds of a project ([f8e2306](https://github.com/abn/coprctl/commit/f8e2306dae78f25ad3633a24c4d27e95908df50f))
+* **cli:** accept Copr web URLs as references ([a561c7f](https://github.com/abn/coprctl/commit/a561c7ffaca30a5a6fc43393a2d2c946f38d186d))
+* **cli:** accept copr-cli verbs ([a58e168](https://github.com/abn/coprctl/commit/a58e168e20184679565711a38ed41f09ed6af97a))
+* **cli:** show a single build with status ([fb053f4](https://github.com/abn/coprctl/commit/fb053f4d387e95c56a3b80d9828ca96d49efbc6c))
+* **site:** follow a package through its life ([bf4b38c](https://github.com/abn/coprctl/commit/bf4b38c5b4f6facc66f13e5df74761580eb503dc))
+* **site:** generate llms.txt from the docs ([484cb4c](https://github.com/abn/coprctl/commit/484cb4c3ad9f8732295f7ad5ef48e9201c1a9b3b))
+* **skill:** organize the skills by task ([4be2d21](https://github.com/abn/coprctl/commit/4be2d21d62e70dbec39d360b51fd894ee7546fe6))
+
+
+### Bug Fixes
+
+* **build:** print every chroot before a watch ends ([7502502](https://github.com/abn/coprctl/commit/75025028d99fb5312e87c8c5bb895b72f0361e0b))
+* **build:** report failed builds from watch ([676f582](https://github.com/abn/coprctl/commit/676f58238fb1c5f89ca9065924d4f39c75a24d0a))
+* **build:** treat forked builds as finished ([049da89](https://github.com/abn/coprctl/commit/049da8997575e4aee2745c689e8d609739308df2))
+* **cli:** exit 2 on usage mistakes ([a8569d0](https://github.com/abn/coprctl/commit/a8569d0c6fb5bc9abc6db5bb6aba728f490b0816))
+* **config:** mask the login without --reveal ([dadb7d0](https://github.com/abn/coprctl/commit/dadb7d0a3cb44d53cb90ac5809840894b9810d2e))
+* **integration:** mask the webhook secret in trigger errors ([f93decc](https://github.com/abn/coprctl/commit/f93deccfca03394bc86c4578dbcef426f24b5510))
+* **log:** fail when no failure log can be read ([75d67db](https://github.com/abn/coprctl/commit/75d67dba05608da5ff3af5b6859288f4a3f0fcf0))
+* **log:** show the cause of a failed build ([1344647](https://github.com/abn/coprctl/commit/1344647209042cb010360384a66d3cf248d0b0bc))
+* **log:** stop tail from crashing on a finished build ([efb8e36](https://github.com/abn/coprctl/commit/efb8e367892a44a564ac542d56605734d8b70dbb))
+* **mcp:** declare and parse tool arguments ([2e576da](https://github.com/abn/coprctl/commit/2e576da04ca855f157b436073190f2e22ea78af1))
+* **mcp:** gate tools by tier ([3d01c85](https://github.com/abn/coprctl/commit/3d01c850ef9adb7c63142419a5c9e35061ca01cd))
+* **render:** honour --fields ([7b4c368](https://github.com/abn/coprctl/commit/7b4c3687c864d6cbf056755fee2ae8f55ec42df8))
+* **site:** use the live address in the sitemap ([b36d780](https://github.com/abn/coprctl/commit/b36d78094bad42643eacd076177c91cca0b852c7))
+
+
+### Documentation
+
+* quote descriptions that contain a colon ([a097e83](https://github.com/abn/coprctl/commit/a097e83a313ef89ec94fd9a6a7fd7b4c0c79b460))
+
 ## [1.2.0](https://github.com/abn/coprctl/compare/v1.1.0...v1.2.0) (2026-12-23)
 
 

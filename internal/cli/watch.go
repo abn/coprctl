@@ -24,7 +24,7 @@ func newBuildWatchCmd(app *App, out *outFlags) *cobra.Command {
 		Args:  cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if until != untilTerminal && !copr.IsTerminal(until) {
-				return cerr.Usage(fmt.Sprintf("--until %q is not succeeded, failed, canceled, skipped, or terminal", until))
+				return cerr.Usage(fmt.Sprintf("--until %q is not succeeded, failed, canceled, skipped, forked, or terminal", until))
 			}
 			ids, err := parseBuildIDs(app, args)
 			if err != nil {
@@ -37,7 +37,7 @@ func newBuildWatchCmd(app *App, out *outFlags) *cobra.Command {
 			return watchBuilds(cmd, c, ids, until, out)
 		},
 	}
-	cmd.Flags().StringVar(&until, "until", untilTerminal, "stop at state (succeeded, failed, canceled, skipped, terminal)")
+	cmd.Flags().StringVar(&until, "until", untilTerminal, "stop at state (succeeded, failed, canceled, skipped, forked, terminal)")
 	return cmd
 }
 

@@ -78,6 +78,7 @@ func TestBuildWatchExitCode(t *testing.T) {
 		2: {"running", "running", "running", "failed"},
 		3: {"running", "canceled"},
 		4: {"skipped"},
+		5: {"forked"},
 	})
 	tests := []struct {
 		name string
@@ -87,6 +88,7 @@ func TestBuildWatchExitCode(t *testing.T) {
 	}{
 		{"succeeded", []string{"1"}, cerr.ExitOK, ""},
 		{"skipped", []string{"4"}, cerr.ExitOK, ""},
+		{"forked", []string{"5"}, cerr.ExitOK, ""},
 		{"failed", []string{"2"}, cerr.ExitBuildFailed, "build 2 failed"},
 		{"canceled", []string{"3"}, cerr.ExitBuildFailed, "build 3 canceled"},
 		{"waits for every build", []string{"1", "2", "3"}, cerr.ExitBuildFailed, "build 2 failed, build 3 canceled"},

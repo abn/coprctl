@@ -355,6 +355,7 @@ var terminalStates = map[string]bool{
 	"failed":    true,
 	"canceled":  true,
 	"skipped":   true,
+	"forked":    true,
 }
 
 // runningStates are the in-progress states.
@@ -419,7 +420,7 @@ func RollupState(b *Build) string {
 		case runningStates[state]:
 			hasRunning = true
 		case terminalStates[state]:
-			// succeeded/skipped
+			// succeeded, skipped, or forked
 		default:
 			hasPending = true
 		}

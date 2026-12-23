@@ -4,92 +4,70 @@ import (
 	"bytes"
 	"fmt"
 	"os"
-	"strings"
 
 	"github.com/spf13/cobra"
 
+	"github.com/abn/coprctl/internal/cerr"
 	"github.com/abn/coprctl/internal/mcp"
 )
 
-// mcpRegistry exposes the command tree as MCP tools, walking to leaf verbs and
-// tiering them by destructiveness.
+// mcpRegistry exposes the leaf commands a tier allows as MCP tools.
 type mcpRegistry struct {
-	root *cobra.Command
+	app  *App
+	tier string
 }
 
-// destructiveVerbs are leaf command names whose effect is destructive and thus
-// require the destructive tier.
-var destructiveVerbs = map[string]bool{
-	"delete": true, "cancel": true, "rotate-secret": true, "fork": true,
-}
-
-func (m *mcpRegistry) Tools(tier string) []mcp.Tool {
+// Tools lists the tools of the registry's tier.
+func (m *mcpRegistry) Tools() []mcp.Tool {
 	var tools []mcp.Tool
-	WalkLeaves(m.root, func(path []string, c *cobra.Command) {
-		name := "coprctl_" + strings.Join(path, "_")
-		tierName := "read"
-		for _, p := range path {
-			if destructiveVerbs[p] {
-				tierName = "destructive"
-				break
-			}
-		}
-		if tier != "destructive" && tierName == "destructive" {
-			return
-		}
-		if tier == "read" && tierName != "read" {
-			return
+	for _, l := range leafCommands(Root(m.app)) {
+		tier := commandTier(l.path)
+		if !tierAllows(m.tier, tier) {
+			continue
 		}
 		tools = append(tools, mcp.Tool{
-			Name:        name,
-			Description: c.Short,
+			Name:        l.toolName(),
+			Description: l.cmd.Short,
 			InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
-			Tier:        tierName,
+			Tier:        tier,
 		})
-	})
+	}
 	return tools
 }
 
-// Call executes a leaf command by name with string arguments and returns its
-// stdout. It runs the real command so the MCP surface cannot drift from the
-// CLI.
-func (m *mcpRegistry) Call(app *App, toolName string, args []string) (string, error) {
-	cmd := findLeaf(m.root, toolName)
-	if cmd == nil {
-		return "", fmt.Errorf("unknown tool %q", toolName)
+// Call runs the command behind a tool and returns its stdout. It runs the real
+// command so the MCP surface cannot drift from the CLI.
+func (m *mcpRegistry) Call(toolName string, args []string) (string, error) {
+	l, err := m.find(toolName)
+	if err != nil {
+		return "", err
 	}
 	var out bytes.Buffer
-	cmd.SetOut(&out)
-	cmd.SetErr(&out)
-	if cmd.RunE == nil {
-		return "", fmt.Errorf("tool %q has no runnable implementation", toolName)
-	}
-	err := cmd.RunE(cmd, args)
+	l.cmd.SetOut(&out)
+	l.cmd.SetErr(&out)
+	err = l.cmd.RunE(l.cmd, args)
 	return out.String(), err
 }
 
-// findLeaf locates a command by its MCP tool name suffix.
-func findLeaf(root *cobra.Command, toolName string) *cobra.Command {
-	// toolName is like coprctl_project_get. Split off the prefix and match by
-	// the joined path.
-	parts := strings.Split(toolName, "_")
-	if len(parts) < 2 || parts[0] != "coprctl" {
-		return nil
+// find resolves a tool name to its command. A client can call a tool that was
+// never listed, so the tier is checked here as well.
+func (m *mcpRegistry) find(toolName string) (leafCommand, error) {
+	for _, l := range leafCommands(Root(m.app)) {
+		if l.toolName() != toolName {
+			continue
+		}
+		tier := commandTier(l.path)
+		if tierAllows(m.tier, tier) {
+			return l, nil
+		}
+		if tier == tierNone {
+			return leafCommand{}, cerr.New("tool_unavailable", cerr.ExitPermission,
+				fmt.Sprintf("'coprctl %s' is not available over MCP; run it in a terminal", l.path))
+		}
+		return leafCommand{}, cerr.New("tool_not_allowed", cerr.ExitPermission,
+			fmt.Sprintf("%s needs 'coprctl mcp serve --allow-%s'", toolName, tier))
 	}
-	path := parts[1:]
-	var found *cobra.Command
-	WalkCommands(root, func(p []string, c *cobra.Command) {
-		if found != nil || len(p) != len(path) {
-			return
-		}
-		for i, name := range path {
-			if p[i] != name {
-				return
-			}
-		}
-		found = c
-	})
-	return found
+	return leafCommand{}, cerr.Usage(fmt.Sprintf("unknown tool %q", toolName))
 }
 
 func newMCPServeCmd(app *App) *cobra.Command {
@@ -98,26 +76,19 @@ func newMCPServeCmd(app *App) *cobra.Command {
 		Use:   "serve",
 		Short: "Serve the command surface as MCP tools over stdio",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			tier := "read"
+			tier := tierRead
 			if allowDestructive {
-				tier = "destructive"
+				tier = tierDestructive
 			} else if allowWrite {
-				tier = "write"
+				tier = tierWrite
 			}
-			srv := &mcp.Server{
-				In:   os.Stdin,
-				Out:  os.Stdout,
-				Reg:  &mcpRegistry{root: Root(app)},
-				Tier: tier,
-				Call: func(name string, args []string) (string, error) {
-					return (&mcpRegistry{root: Root(app)}).Call(app, name, args)
-				},
-			}
+			reg := &mcpRegistry{app: app, tier: tier}
+			srv := &mcp.Server{In: os.Stdin, Out: os.Stdout, Reg: reg, Call: reg.Call}
 			return srv.Serve()
 		},
 	}
 	cmd.Flags().BoolVar(&allowWrite, "allow-write", false, "enable write-tier tools")
-	cmd.Flags().BoolVar(&allowDestructive, "allow-destructive", false, "enable destructive-tier tools")
+	cmd.Flags().BoolVar(&allowDestructive, "allow-destructive", false, "enable write-tier and destructive-tier tools")
 	return cmd
 }
 
@@ -128,9 +99,4 @@ func newMCPCmd(app *App) *cobra.Command {
 	}
 	cmd.AddCommand(newMCPServeCmd(app))
 	return cmd
-}
-
-// schemaMCP builds the MCP tool definitions from the registry.
-func schemaMCP(root *cobra.Command) []mcp.Tool {
-	return (&mcpRegistry{root: root}).Tools("destructive")
 }

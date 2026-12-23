@@ -10,7 +10,7 @@ import (
 
 type fakeReg struct{}
 
-func (f fakeReg) Tools(tier string) []Tool {
+func (f fakeReg) Tools() []Tool {
 	return []Tool{{Name: "coprctl_project", Description: "manage projects", Tier: "read"}}
 }
 
@@ -23,7 +23,7 @@ func TestInitializeAndToolsList(t *testing.T) {
 	var out bytes.Buffer
 	in.WriteString(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}` + "\n")
 	in.WriteString(`{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}` + "\n")
-	srv := &Server{In: &in, Out: &out, Reg: fakeReg{}, Tier: "read"}
+	srv := &Server{In: &in, Out: &out, Reg: fakeReg{}}
 	if err := srv.Serve(); err != nil {
 		t.Fatalf("serve: %v", err)
 	}
@@ -40,7 +40,7 @@ func TestUnknownMethod(t *testing.T) {
 	var in bytes.Buffer
 	var out bytes.Buffer
 	in.WriteString(`{"jsonrpc":"2.0","id":3,"method":"bogus","params":{}}` + "\n")
-	srv := &Server{In: &in, Out: &out, Tier: "read"}
+	srv := &Server{In: &in, Out: &out}
 	_ = srv.Serve()
 	if !strings.Contains(out.String(), "method not found") {
 		t.Errorf("expected method-not-found error, got: %s", out.String())
@@ -52,9 +52,8 @@ func TestToolsCallExecutes(t *testing.T) {
 	var out bytes.Buffer
 	in.WriteString(`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"echo","arguments":{}}}` + "\n")
 	srv := &Server{
-		In:   &in,
-		Out:  &out,
-		Tier: "read",
+		In:  &in,
+		Out: &out,
 		Call: func(name string, args []string) (string, error) {
 			if name == "echo" {
 				return "hello world\n", nil
@@ -73,9 +72,8 @@ func TestCallError(t *testing.T) {
 	var out bytes.Buffer
 	in.WriteString(`{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"boom","arguments":{}}}` + "\n")
 	srv := &Server{
-		In:   &in,
-		Out:  &out,
-		Tier: "read",
+		In:  &in,
+		Out: &out,
 		Call: func(name string, args []string) (string, error) {
 			return "", fmt.Errorf("failed to run")
 		},
@@ -89,7 +87,7 @@ func TestCallError(t *testing.T) {
 func TestServePropagatesWriteError(t *testing.T) {
 	var in bytes.Buffer
 	in.WriteString(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}` + "\n")
-	srv := &Server{In: &in, Out: errWriter{}, Reg: fakeReg{}, Tier: "read"}
+	srv := &Server{In: &in, Out: errWriter{}, Reg: fakeReg{}}
 	err := srv.Serve()
 	if err == nil {
 		t.Fatal("expected Serve to propagate the write error")

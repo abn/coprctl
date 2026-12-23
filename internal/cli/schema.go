@@ -20,7 +20,7 @@ func newSchemaCmd(app *App) *cobra.Command {
 				s := buildSchema(Root(app))
 				return render.Render(cmd.OutOrStdout(), render.FormatJSON, s)
 			case "mcp":
-				tools := schemaMCP(Root(app))
+				tools := (&mcpRegistry{app: app, tier: tierDestructive}).Tools()
 				return render.Render(cmd.OutOrStdout(), render.FormatJSON, tools)
 			case "markdown":
 				fmt.Fprintln(cmd.OutOrStdout(), "---")

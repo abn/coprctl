@@ -176,7 +176,7 @@ func Root(app *App) *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	root.PersistentFlags().StringVar(&app.profile, "profile", "", "instance profile")
+	root.PersistentFlags().StringVar(&app.profile, "profile", app.profile, "instance profile")
 	root.PersistentFlags().StringVar(&app.cfgPath, "config", app.cfgPath, "config file path")
 	root.PersistentFlags().StringVar(&app.legacy, "legacy-config", app.legacy, "legacy config path (read-only)")
 

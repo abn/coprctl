@@ -116,3 +116,22 @@ func TestBuildWatchCanceledContext(t *testing.T) {
 		t.Fatalf("exit code = %d (%v), want %d", got, err, cerr.ExitInterrupted)
 	}
 }
+
+// Chroots finish together with the build, so their states must be printed
+// before the watch ends.
+func TestBuildWatchPrintsEveryChroot(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api_3/build-chroot/list" {
+			_ = json.NewEncoder(w).Encode(map[string]any{"items": []any{
+				map[string]any{"name": "b", "state": "failed"}, map[string]any{"name": "a", "state": "succeeded"},
+			}})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"id": 1, "state": "failed"})
+	}))
+	t.Cleanup(srv.Close)
+	out, _, err := runRoot(t, srv.URL, "build", "watch", "1")
+	if want := "build 1 a: succeeded\nbuild 1 b: failed\nbuild 1: failed\n"; out != want {
+		t.Errorf("err = %v, output:\n%swant:\n%s", err, out, want)
+	}
+}

@@ -12,6 +12,8 @@ or implementation milestones; repository changes belong in the commit history.
 * **Update**: The debugging guide covers builds whose logs Copr already pruned.
 * **Update**: The agent contract and the CLI grammar describe what `--fields`
   selects.
+* **Update**: The agent contract says where the skills are written and how their
+  commands are checked.
 * **Update**: The CLI grammar covers Copr web URLs as references and how
   `copr-cli` verbs are handled.
 * **Update**: The agent contract says how MCP tiers are assigned and enforced,

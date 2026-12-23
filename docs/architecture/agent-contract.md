@@ -83,8 +83,7 @@ Event kinds include `build.state`, `chroot.state`, `log.line`,
   tiered into read (default), write (`--allow-write`), and destructive
   (`--allow-destructive`, which includes write). A command that is not known to
   be read-only counts as write, and the server refuses a call above its tier.
-  Commands that need a terminal or handle local credentials, such as
-  `auth login`, are not offered. Each tool declares the command's flags as
+  Commands that need a terminal, such as `auth login`, are not offered. Each tool declares the command's flags as
   arguments and its positionals as the array `args`. `--reveal` is left out so
   secrets stay out of a model's context. The server runs locally as the user
   who starts it, so the write tier includes local work: `try` and `build srpm`

@@ -272,7 +272,6 @@ func newAuthStatusCmd(app *App, out *outFlags) *cobra.Command {
 					t.Add("Credentials", w.Source+" ("+w.EnvSource+")")
 				}
 				t.Add("Username", w.Username)
-				t.Add("Login", prof.Login)
 				t.Add("Expiry", w.Expiry)
 				t.Add("Status", w.Status)
 				if w.Remaining != "" {

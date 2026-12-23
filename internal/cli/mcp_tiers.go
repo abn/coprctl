@@ -28,6 +28,7 @@ var mcpTiers = map[string]string{
 	"build watch":                     tierRead,
 	"chroot list":                     tierRead,
 	"compat":                          tierRead,
+	"config show":                     tierRead,
 	"detect":                          tierRead,
 	"diff":                            tierRead,
 	"doctor":                          tierRead,
@@ -66,12 +67,10 @@ var mcpTiers = map[string]string{
 	"project delete":            tierDestructive,
 	"project fork":              tierDestructive,
 
-	// These read the terminal, which carries the protocol, or show local
-	// credentials.
+	// These read the terminal, which carries the protocol.
 	"auth login":    tierNone,
 	"config import": tierNone,
 	"config set":    tierNone,
-	"config show":   tierNone,
 	"mcp serve":     tierNone,
 	"ui":            tierNone,
 

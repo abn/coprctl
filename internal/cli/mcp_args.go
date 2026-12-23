@@ -21,6 +21,12 @@ var mcpHiddenFlags = map[string][]string{
 	"log tail": {"follow"}, // never returns, which blocks the server
 }
 
+// mcpDefaultFlags are flags set for a tool call that leaves them out. The server
+// handles one call at a time, so waiting for a build has to end.
+var mcpDefaultFlags = map[string]map[string]string{
+	"build watch": {"timeout": "10m"},
+}
+
 // mcpFlags returns the flags a command offers as tool arguments. It leaves out
 // --reveal everywhere: secrets must not enter a model's context.
 func mcpFlags(l leafCommand) []*pflag.Flag {
@@ -45,6 +51,9 @@ func mcpInputSchema(l leafCommand) map[string]any {
 	schema := map[string]any{"type": "object", "properties": props, "additionalProperties": false}
 	for _, f := range mcpFlags(l) {
 		prop := map[string]any{"description": f.Usage}
+		if v, ok := mcpDefaultFlags[l.path][f.Name]; ok {
+			prop["default"] = v
+		}
 		switch f.Value.Type() {
 		case "bool":
 			prop["type"] = "boolean"
@@ -87,7 +96,11 @@ func mcpArgv(l leafCommand, arguments map[string]any) ([]string, error) {
 	known := []string{}
 	for _, f := range mcpFlags(l) {
 		known = append(known, f.Name)
-		for _, v := range argValues(arguments[f.Name]) {
+		value := arguments[f.Name]
+		if v, ok := mcpDefaultFlags[l.path][f.Name]; ok && value == nil {
+			value = v
+		}
+		for _, v := range argValues(value) {
 			argv = append(argv, fmt.Sprintf("--%s=%s", f.Name, v))
 		}
 	}

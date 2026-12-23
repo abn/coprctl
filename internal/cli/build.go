@@ -523,7 +523,7 @@ func newBuildSubmitCmd(app *App, out *outFlags) *cobra.Command {
 					return err
 				}
 				if watch {
-					return watchBuilds(cmd, c, []int{b.ID}, untilTerminal, &outFlags{})
+					return watchBuilds(cmd.Context(), cmd, c, []int{b.ID}, untilTerminal, &outFlags{})
 				}
 				return nil
 			}
@@ -549,7 +549,7 @@ func newBuildSubmitCmd(app *App, out *outFlags) *cobra.Command {
 					return err
 				}
 				if watch {
-					return watchBuilds(cmd, c, []int{b.ID}, untilTerminal, &outFlags{})
+					return watchBuilds(cmd.Context(), cmd, c, []int{b.ID}, untilTerminal, &outFlags{})
 				}
 				return nil
 			}
@@ -571,7 +571,7 @@ func newBuildSubmitCmd(app *App, out *outFlags) *cobra.Command {
 					return err
 				}
 				if watch {
-					return watchBuilds(cmd, c, []int{b.ID}, untilTerminal, &outFlags{})
+					return watchBuilds(cmd.Context(), cmd, c, []int{b.ID}, untilTerminal, &outFlags{})
 				}
 				return nil
 			}
@@ -602,7 +602,7 @@ func newBuildSubmitCmd(app *App, out *outFlags) *cobra.Command {
 				for i, b := range builds {
 					ids[i] = b.ID
 				}
-				return watchBuilds(cmd, c, ids, untilTerminal, &outFlags{})
+				return watchBuilds(cmd.Context(), cmd, c, ids, untilTerminal, &outFlags{})
 			}
 			return nil
 		},

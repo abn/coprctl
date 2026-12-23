@@ -23,6 +23,8 @@ func TestMigrateArgs(t *testing.T) {
 		{[]string{"build", "quadzero/aetherpak", "a.src.rpm", "b.src.rpm"}, ""},
 		{[]string{"build", "quadzero/aetherpak", "pkg-1.0.x86_64.rpm"}, ""},
 		{[]string{"build", "--nowait", "quadzero/aetherpak", "pkg-1.0.src.rpm"}, ""},
+		{[]string{"uploadrpm", "quadzero/aetherpak", "pkg.tar.gz", "--name", "pkg"}, ""},
+		{[]string{"uploadrpm", "--nowait", "quadzero/aetherpak", "pkg.tar.gz"}, ""},
 		{[]string{"nonsense-verb"}, ""},
 	}
 	for _, tt := range tests {

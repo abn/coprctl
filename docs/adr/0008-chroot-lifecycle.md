@@ -13,25 +13,28 @@ Stable.
 
 The Copr API returns the mock-chroot catalog as a `{name: comment}` map with no
 machine-readable lifecycle state. Yet maintainers need to know which chroots
-are EOL, and to retire them: a distro release reaches EOL, stops accepting new
-builds, and the project's repos should stop being built there. The web UI shows
-this, but the CLI exposed none of it, so retiring a chroot meant editing a
-project by hand or in the web UI.
+are EOL, and to retire them: once a distro release reaches EOL, the instance
+eventually retires its chroot, and the project should stop building there. The
+web UI shows this, but the CLI exposed none of it, so retiring a chroot meant
+editing a project by hand or in the web UI.
 
 ## Decision
 
-Derive chroot lifecycle state from the name against a maintained EOL table in
-a dedicated `internal/chroot` package, classifying each chroot as `active`,
-`preserved` (EOL: repos remain, no new builds), or `deleted` (absent from the
-catalog). Rolling targets (rawhide, branched) never go EOL. An unknown release
-is treated as active rather than guessed EOL, and a chroot absent from the
-catalog is flagged deleted.
+Derive chroot lifecycle state from the name against a maintained EOL table in a
+dedicated `internal/chroot` package, classifying each chroot as `active`,
+`preserved` (past distribution EOL: repos remain, and the instance may retire
+the chroot), or `deleted` (absent from the catalog). Rolling targets (rawhide,
+branched) never go EOL. An unknown release is treated as active rather than
+guessed EOL, and a chroot absent from the catalog is flagged deleted.
 
 Surface and act on the state:
 
 - `chroot list` shows a STATE column and filters by `--state active|preserved`.
-- Targeting a non-active chroot for a build or a chroot operation warns that it
-  will not accept new builds.
+- Targeting a non-active chroot for a build or a chroot operation warns. The
+  catalog lists only chroots the instance still builds for
+  (`MockChrootsLogic.active_names_with_comments`), so a `preserved` chroot
+  gets a heads-up that it may be retired, and only a `deleted` one is reported
+  as refusing new builds.
 - `project chroot enable` adds chroots additively; `project chroot disable`
   removes them (requires `--yes`).
 - `apply --prune` disables chroots the manifest no longer lists (requires

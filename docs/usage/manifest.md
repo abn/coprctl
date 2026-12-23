@@ -52,6 +52,11 @@ spec:
     admins: [admin1]
 ```
 
+A `distgit` source builds from the repository Copr derives from the package
+name. Set `cloneUrl` to build from a fork instead. Dropping it from the manifest
+later does not clear it on an existing package, because the server keeps stored
+source fields the request omits.
+
 ## Project settings
 
 The `spec.settings` map carries project-level flags. Every field maps to a
@@ -122,14 +127,16 @@ Project settings fall into three treatment classes:
 - **Readable and reconciled, diffed only when declared**: `autoPrune`,
   `bootstrap`, `isolation`, `moduleHotfixes`, `appstream`,
   `packitForgeProjectsAllowed`, `followFedoraBranching`, `repoPriority`,
-  `unlistedOnHomepage`. `diff` compares these only when the manifest declares
-  them, and `export` emits them from live state.
+  `unlistedOnHomepage`, `runtimeDependencies`. `diff` compares these only when
+  the manifest declares them, and `export` emits them from live state. An
+  instance that does not report `runtime_dependencies` yet is skipped for that
+  field.
 - **Create-only, echoed by GET but unreconcilable**: `persistent`, `storage`.
   `diff` never compares them and `export` never emits them: the edit API has
   no field, so apply could never converge drift.
 - **Write-only, set on apply and never verifiable by diff or export**:
-  `multilib`, `fedoraReview`, `deleteAfterDays`, `runtimeDependencies`, and
-  the package settings below. The API does not echo them back, so there is no
+  `multilib`, `fedoraReview`, `deleteAfterDays`, and the package settings
+  below. The API does not echo them back, so there is no
   live value to compare.
 
 Because `diff` only compares declared fields, a manifest that declares nothing

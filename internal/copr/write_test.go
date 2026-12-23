@@ -312,8 +312,10 @@ func TestSubmitBuildPayload(t *testing.T) {
 		if body["ownername"] != "owner" || body["projectname"] != "proj" {
 			t.Errorf("owner/project = %v/%v", body["ownername"], body["projectname"])
 		}
-		if cn, ok := body["chroot_names"].([]any); !ok || len(cn) != 1 {
-			t.Errorf("chroot_names = %v", body["chroot_names"])
+		// The build forms read "chroots"; an unknown key is dropped and the
+		// server then builds in every active chroot.
+		if cn, ok := body["chroots"].([]any); !ok || len(cn) != 1 || cn[0] != "fedora-42-x86_64" {
+			t.Errorf("chroots = %v, want [fedora-42-x86_64]", body["chroots"])
 		}
 		if body["clone_url"] != "https://example.com/r.git" {
 			t.Errorf("clone_url = %v", body["clone_url"])
@@ -398,19 +400,18 @@ func TestSubmitBuildFlatEmptyBuildErrors(t *testing.T) {
 
 func TestRebuildPackage(t *testing.T) {
 	srv := testServer(t, func(w http.ResponseWriter, r *http.Request) {
-		switch {
-		case r.Method == http.MethodGet && r.URL.Path == "/api_3/package/list":
-			json.NewEncoder(w).Encode(map[string]any{
-				"items": []map[string]any{
-					{"id": 1, "name": "pkgo", "source_type": "scm", "source_dict": map[string]any{"clone_url": "https://example.com/r.git"}},
-				},
-				"meta": map[string]any{"limit": 100, "offset": 0},
-			})
-		case r.Method == http.MethodPost && r.URL.Path == "/api_3/build/create/scm":
-			json.NewEncoder(w).Encode(map[string]any{"id": 456, "state": "pending"})
-		default:
+		if r.Method != http.MethodPost || r.URL.Path != "/api_3/package/build" {
 			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
 		}
+		var body map[string]any
+		json.NewDecoder(r.Body).Decode(&body)
+		if body["ownername"] != "owner" || body["projectname"] != "proj" || body["package_name"] != "pkgo" {
+			t.Errorf("body = %v, want ownername/projectname/package_name", body)
+		}
+		if cn, ok := body["chroots"].([]any); !ok || len(cn) != 1 || cn[0] != "fedora-42-x86_64" {
+			t.Errorf("chroots = %v, want [fedora-42-x86_64]", body["chroots"])
+		}
+		json.NewEncoder(w).Encode(map[string]any{"id": 456, "state": "pending"})
 	})
 	c := New(srv.URL, TokenAuth("l", "t"))
 	builds, err := c.RebuildPackage(context.Background(), "owner", "proj", "pkgo", []string{"fedora-42-x86_64"})
@@ -419,6 +420,31 @@ func TestRebuildPackage(t *testing.T) {
 	}
 	if len(builds) != 1 || builds[0].ID != 456 {
 		t.Fatalf("builds = %+v, want the single rebuilt build", builds)
+	}
+}
+
+func TestRebuildPackageWithoutChroots(t *testing.T) {
+	srv := testServer(t, func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		json.NewDecoder(r.Body).Decode(&body)
+		if _, ok := body["chroots"]; ok {
+			t.Errorf("chroots sent without a selection: %v", body)
+		}
+		json.NewEncoder(w).Encode(map[string]any{"id": 456, "state": "pending"})
+	})
+	if _, err := New(srv.URL, nil).RebuildPackage(context.Background(), "owner", "proj", "pkgo", nil); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRebuildPackageNotFoundNamesPackage(t *testing.T) {
+	srv := testServer(t, func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, `{"error": "No package with name pkgo in copr proj"}`, http.StatusNotFound)
+	})
+	_, err := New(srv.URL, nil).RebuildPackage(context.Background(), "owner", "proj", "pkgo", nil)
+	var ce *cerr.Error
+	if !errors.As(err, &ce) || ce.Code != "not_found" || ce.Resource != "owner/proj/pkgo" {
+		t.Errorf("error = %#v, want not_found for owner/proj/pkgo", err)
 	}
 }
 
@@ -636,129 +662,12 @@ func TestUploadBuildPayload(t *testing.T) {
 	if err := os.WriteFile(srpm, []byte("fake rpm"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	b, err := c.UploadBuild(context.Background(), "owner", "proj", srpm, "", UploadOptions{})
+	b, err := c.UploadBuild(context.Background(), "owner", "proj", srpm, "", nil, UploadOptions{})
 	if err != nil {
 		t.Fatalf("upload: %v", err)
 	}
 	if b.ID != 99 {
 		t.Errorf("build id = %d", b.ID)
-	}
-}
-
-func TestUploadRpmBuildMultipart(t *testing.T) {
-	var gotForm map[string][]string
-	var gotParts []string
-	var gotCT string
-	srv := testServer(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			t.Errorf("method = %s", r.Method)
-		}
-		if r.URL.Path != "/api_3/build/create/rpm-upload" {
-			t.Errorf("path = %s", r.URL.Path)
-		}
-		gotCT = r.Header.Get("Content-Type")
-		mr, err := r.MultipartReader()
-		if err != nil {
-			t.Fatal(err)
-		}
-		form := map[string][]string{}
-		for {
-			p, err := mr.NextPart()
-			if err == io.EOF {
-				break
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			if p.FileName() == "" {
-				b, err := io.ReadAll(p)
-				if err != nil {
-					t.Fatal(err)
-				}
-				form[p.FormName()] = append(form[p.FormName()], string(b))
-			} else {
-				gotParts = append(gotParts, p.FormName()+"|"+p.FileName()+"|"+p.Header.Get("Content-Type"))
-			}
-		}
-		gotForm = form
-		w.WriteHeader(http.StatusOK)
-		json.NewEncoder(w).Encode(map[string]any{"id": 123, "state": "pending"})
-	})
-	c := New(srv.URL, TokenAuth("l", "t"))
-	dir := t.TempDir()
-	rpm := filepath.Join(dir, "hello-1.0-1.fc42.x86_64.rpm")
-	if err := os.WriteFile(rpm, []byte("fake rpm"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	b, err := c.UploadRpmBuild(context.Background(), RpmUploadSubmit{
-		Owner: "owner", Project: "proj", RpmPath: rpm,
-		Chroots: []string{"fedora-42-x86_64", "fedora-rawhide-x86_64"},
-		SHA256:  "dae37be1717e714967b78e21ea9fdf00928a7652687d462f3ad631cde43d1a3d",
-	})
-	if err != nil {
-		t.Fatalf("upload rpm: %v", err)
-	}
-	if b.ID != 123 {
-		t.Errorf("build id = %d, want 123", b.ID)
-	}
-	if !strings.Contains(gotCT, "multipart/form-data") {
-		t.Errorf("Content-Type = %q, want multipart", gotCT)
-	}
-	want := map[string][]string{
-		"ownername":   {"owner"},
-		"projectname": {"proj"},
-		"chroots":     {"fedora-42-x86_64", "fedora-rawhide-x86_64"},
-		"sha256":      {"dae37be1717e714967b78e21ea9fdf00928a7652687d462f3ad631cde43d1a3d"},
-	}
-	for k, w := range want {
-		if len(gotForm[k]) != len(w) {
-			t.Errorf("form[%q] = %v, want %v", k, gotForm[k], w)
-			continue
-		}
-		for i := range w {
-			if gotForm[k][i] != w[i] {
-				t.Errorf("form[%q][%d] = %q, want %q", k, i, gotForm[k][i], w[i])
-			}
-		}
-	}
-	if len(gotParts) != 1 || gotParts[0] != "pkgs|hello-1.0-1.fc42.x86_64.rpm|application/x-rpm" {
-		t.Errorf("pkgs parts = %v, want a single application/x-rpm pkgs part", gotParts)
-	}
-}
-
-func TestUploadRpmBuildNoChroots(t *testing.T) {
-	var fields []string
-	srv := testServer(t, func(w http.ResponseWriter, r *http.Request) {
-		mr, err := r.MultipartReader()
-		if err != nil {
-			t.Fatal(err)
-		}
-		for {
-			p, err := mr.NextPart()
-			if err == io.EOF {
-				break
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			fields = append(fields, p.FormName())
-		}
-		w.WriteHeader(http.StatusOK)
-		json.NewEncoder(w).Encode(map[string]any{"id": 1, "state": "pending"})
-	})
-	c := New(srv.URL, TokenAuth("l", "t"))
-	dir := t.TempDir()
-	rpm := filepath.Join(dir, "x.rpm")
-	if err := os.WriteFile(rpm, []byte("x"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := c.UploadRpmBuild(context.Background(), RpmUploadSubmit{Owner: "o", Project: "p", RpmPath: rpm}); err != nil {
-		t.Fatalf("upload rpm: %v", err)
-	}
-	for _, f := range fields {
-		if f == "chroots" {
-			t.Errorf("empty chroots must not send a chroots field")
-		}
 	}
 }
 
@@ -876,7 +785,7 @@ func TestUploadBuildGenericOptions(t *testing.T) {
 	bg := true
 	net := false
 	timeout := 600
-	b, err := c.UploadBuild(context.Background(), "owner", "proj", srpm, "", UploadOptions{
+	b, err := c.UploadBuild(context.Background(), "owner", "proj", srpm, "", nil, UploadOptions{
 		Background: &bg, EnableNet: &net, Timeout: &timeout,
 		Bootstrap: "on", ExcludeChroots: []string{"fedora-rawhide-*"},
 	})

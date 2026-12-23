@@ -24,3 +24,9 @@ to reach for each layer.
 
 A field or endpoint that works in the web UI but is absent from the
 swagger is not a bug in the docs; it is the upstream reality to match.
+
+The reverse also happens: the swagger documents `chroot_names` for build
+submits, while the server form reads `chroots` and drops unknown keys without
+an error. Take request field names from the form classes in
+`frontend/coprs_frontend/coprs/forms.py` or from python-copr, and assert those
+names in tests.

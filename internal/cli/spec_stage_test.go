@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,7 +15,7 @@ func TestPrepareSpecDirStripsAnnotation(t *testing.T) {
 	if err := os.WriteFile(spec, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	buildDir, err := prepareSpecDir(spec)
+	buildDir, err := prepareSpecDir(spec, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +46,7 @@ func TestPrepareSpecDirNoAnnotation(t *testing.T) {
 	if err := os.WriteFile(spec, []byte("Name: pkg\nVersion: 1.0\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	buildDir, err := prepareSpecDir(spec)
+	buildDir, err := prepareSpecDir(spec, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -398,6 +398,9 @@ func packageToSource(p manifest.Package) (map[string]any, copr.SourceType, error
 		}
 	case copr.SourceDistGit:
 		m["package_name"] = p.Name
+		if p.Source.CloneURL != "" {
+			m["clone_url"] = p.Source.CloneURL
+		}
 		if p.Source.Committish != "" {
 			m["committish"] = p.Source.Committish
 		}

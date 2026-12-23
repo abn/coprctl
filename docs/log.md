@@ -4,6 +4,24 @@ This log tracks the evolution of the knowledge base: page additions,
 deprecations, and structural refactors. It does not track software releases
 or implementation milestones; repository changes belong in the commit history.
 
+## 2026-12-23
+
+* **Update**: ADR 0008 and the quick start no longer say that a chroot past its
+  distribution EOL refuses builds: the catalog lists only chroots the instance
+  still builds for.
+* **Update**: The submitting-builds guide says to keep `--from` sources inside
+  the spec directory, and which backends need a trusted spec.
+* **Update**: The submitting-builds guide says that `--chroot` applies to SRPM
+  uploads, and the upstream sources page records that the swagger can name a
+  request field the server does not read.
+* **Update**: The manifest guide lists `runtimeDependencies` as readable, now
+  that the API returns it.
+* **Update**: Rewrote the rpm-upload section of the submitting-builds guide for
+  the tarball request format: repeatable `--rpm`, package identity read from the
+  RPM headers, and the local `--sha256` check.
+* **Update**: The manifest guide covers `cloneUrl` for building a DistGit source
+  from a fork.
+
 ## 2026-09-20
 
 * **Creation**: Added a "Triggering a rebuild without a forge hook" section

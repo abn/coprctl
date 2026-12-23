@@ -328,3 +328,35 @@ func TestOpenTruncatedHeader(t *testing.T) {
 		t.Fatal("expected an error for a truncated header")
 	}
 }
+
+func TestSourceNVR(t *testing.T) {
+	cases := []struct {
+		sourceRPM string
+		want      [3]string
+	}{
+		{"hello-world-2.0-3.fc45.src.rpm", [3]string{"hello-world", "2.0", "3.fc45"}},
+		{"hello-2.0-3.nosrc.rpm", [3]string{"hello", "2.0", "3"}},
+		{"", [3]string{"hello-libs", "1.0", "1"}},
+		{"garbage", [3]string{"hello-libs", "1.0", "1"}},
+	}
+	for _, tc := range cases {
+		r := &RPM{Name: "hello-libs", Version: "1.0", Release: "1", SourceRPM: tc.sourceRPM}
+		n, v, rel := r.SourceNVR()
+		if got := [3]string{n, v, rel}; got != tc.want {
+			t.Errorf("SourceNVR(%q) = %v, want %v", tc.sourceRPM, got, tc.want)
+		}
+	}
+}
+
+func TestOpenEpochAndSourceRPM(t *testing.T) {
+	tags := append(metaTags(6, "hello", "1.0", "1", "noarch", "s"),
+		fixtureTag{tag: 1003, typ: 4, count: 1, data: int32Data(2)},
+		fixtureTag{tag: 1044, typ: 6, count: 1, data: strData("hello-1.0-1.src.rpm")})
+	r, err := Open(buildRPM(t, buildHeader(tags)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Epoch == nil || *r.Epoch != 2 || r.SourceRPM != "hello-1.0-1.src.rpm" {
+		t.Errorf("epoch = %v, source rpm = %q", r.Epoch, r.SourceRPM)
+	}
+}

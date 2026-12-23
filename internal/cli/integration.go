@@ -170,7 +170,7 @@ func newIntegrationTriggerCmd(app *App, out *outFlags) *cobra.Command {
 				return cerr.New("not_scm", cerr.ExitPrecondition, fmt.Sprintf("package %s has source type %s; the receiver rebuilds scm packages only", pkg.Name, pkg.SourceType)).
 					WithHint("convert the package to an scm source first: coprctl package edit REF/PKG --source scm --clone-url ... (see the migrating-to-webhooks guide)")
 			}
-			cloneURL := pkg.SourceDict["clone_url"]
+			cloneURL := pkg.SourceDict.String("clone_url")
 			if cloneURL == "" {
 				return cerr.New("no_clone_url", cerr.ExitPrecondition,
 					fmt.Sprintf("package %s has no clone_url in its scm source; cannot build at a tag", pkg.Name))
@@ -720,7 +720,7 @@ func scmPackages(ctx context.Context, app *App, r ref.Ref, cloneURL string) ([]c
 		if p.SourceType != copr.SourceSCM {
 			continue
 		}
-		if normalized != "" && normalizeCloneURL(p.SourceDict["clone_url"]) != normalized {
+		if normalized != "" && normalizeCloneURL(p.SourceDict.String("clone_url")) != normalized {
 			continue
 		}
 		out = append(out, p)
@@ -740,9 +740,11 @@ func enableAutoRebuild(cmd *cobra.Command, app *App, r ref.Ref, pkgs []copr.Pack
 		if p.AutoRebuild {
 			continue
 		}
-		src := make(map[string]any, len(p.SourceDict))
-		for k, v := range p.SourceDict {
-			src[k] = v
+		// The server fills in the stored source on edit. Only the SCM type
+		// needs help: it is stored as type but read as scm_type.
+		src := map[string]any{}
+		if p.SourceType == copr.SourceSCM {
+			setSS(src, "scm_type", p.SourceDict.String("type"))
 		}
 		if err := c.EditPackage(cmd.Context(), copr.PackageCreate{
 			Owner: r.Owner, Project: r.Project, Name: p.Name,

@@ -7,10 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"mime"
 	"mime/multipart"
 	"net/http"
-	"net/textproto"
 	"os"
 	"path/filepath"
 	"strings"
@@ -222,11 +220,26 @@ func (c *Client) RegenerateRepos(ctx context.Context, owner, project string) err
 		fmt.Sprintf("/project/regenerate-repos/%s/%s", owner, project), nil, nil)
 }
 
+// ForkOptions carries the optional fork settings.
+type ForkOptions struct {
+	// Confirm allows forking into a destination project that already exists.
+	Confirm bool
+	// AllBuilds copies every successful build instead of only the latest one
+	// per package and chroot.
+	AllBuilds bool
+}
+
 // ForkProject copies a project.
-func (c *Client) ForkProject(ctx context.Context, srcOwner, srcProject, dstOwner, dstProject string) error {
-	payload := map[string]any{"projectname": dstProject}
+func (c *Client) ForkProject(ctx context.Context, srcOwner, srcProject, dstOwner, dstProject string, opts ForkOptions) error {
+	payload := map[string]any{"name": dstProject}
 	if dstOwner != "" {
 		payload["ownername"] = dstOwner
+	}
+	if opts.Confirm {
+		payload["confirm"] = true
+	}
+	if opts.AllBuilds {
+		payload["fork_all"] = true
 	}
 	return c.doJSON(ctx, http.MethodPost,
 		fmt.Sprintf("/project/fork/%s/%s", srcOwner, srcProject), payload, nil)
@@ -373,9 +386,13 @@ func (o UploadOptions) fill(payload map[string]any) {
 // single flat build object, wrapped in a one-element slice.
 func (c *Client) SubmitBuild(ctx context.Context, in BuildSubmit) ([]Build, error) {
 	payload := map[string]any{
-		"ownername":    in.Owner,
-		"projectname":  in.Project,
-		"chroot_names": in.Chroots,
+		"ownername":   in.Owner,
+		"projectname": in.Project,
+	}
+	// The swagger documents chroot_names, but the build forms read "chroots"
+	// and drop unknown keys, which builds in every active chroot.
+	if len(in.Chroots) > 0 {
+		payload["chroots"] = in.Chroots
 	}
 	if in.Dir != "" {
 		payload["project_dirname"] = dirnameFor(in.Project, in.Dir)
@@ -419,27 +436,23 @@ func (c *Client) CancelBuild(ctx context.Context, id int) error {
 	return c.doJSON(ctx, http.MethodPut, fmt.Sprintf("/build/cancel/%d", id), nil, nil)
 }
 
-// RebuildPackage submits a build for an existing package using its stored
-// source definition. The source_dict is resolved and passed to the build
-// endpoint. A package cannot be url-sourced (such packages are stored with the
-// "link" enum and have no /build/create/<type> route), so there is no envelope
-// branch and a single build is always returned.
+// RebuildPackage builds an existing package from the source definition stored
+// on the server. An empty chroot list builds in every active project chroot.
 func (c *Client) RebuildPackage(ctx context.Context, owner, project, pkg string, chroots []string) ([]Build, error) {
-	p, err := c.GetPackage(ctx, owner, project, pkg)
-	if err != nil {
-		return nil, err
-	}
 	payload := map[string]any{
 		"ownername":    owner,
 		"projectname":  project,
-		"chroot_names": chroots,
+		"package_name": pkg,
 	}
-	for k, v := range p.SourceDict {
-		payload[k] = v
+	if len(chroots) > 0 {
+		payload["chroots"] = chroots
 	}
-	path := fmt.Sprintf("/build/create/%s", p.SourceType)
 	var b Build
-	if err := c.doJSON(ctx, http.MethodPost, path, payload, &b); err != nil {
+	if err := c.doJSON(ctx, http.MethodPost, "/package/build", payload, &b); err != nil {
+		var ce *cerr.Error
+		if errors.As(err, &ce) && ce.Code == "not_found" {
+			ce.Resource = fmt.Sprintf("%s/%s/%s", owner, project, pkg)
+		}
 		return nil, err
 	}
 	if b.ID == 0 {
@@ -515,9 +528,10 @@ func (c *Client) doJSON(ctx context.Context, method, path string, payload any, o
 }
 
 // UploadBuild uploads a local SRPM and creates a build, optionally into a
-// project directory (side repo) named by dir. The generic build options ride
-// the multipart json part; the chroot set stays SRPM-declared.
-func (c *Client) UploadBuild(ctx context.Context, owner, project, srpmPath, dir string, opts UploadOptions) (*Build, error) {
+// project directory (side repo) named by dir. The chroots and generic build
+// options ride the multipart json part; an empty chroot list builds in every
+// active project chroot.
+func (c *Client) UploadBuild(ctx context.Context, owner, project, srpmPath, dir string, chroots []string, opts UploadOptions) (*Build, error) {
 	f, err := os.Open(srpmPath)
 	if err != nil {
 		return nil, cerr.Config("cannot open SRPM").Wrap(err)
@@ -536,6 +550,9 @@ func (c *Client) UploadBuild(ctx context.Context, owner, project, srpmPath, dir 
 	}
 	if dir != "" {
 		form["project_dirname"] = dirnameFor(project, dir)
+	}
+	if len(chroots) > 0 {
+		form["chroots"] = chroots
 	}
 	opts.fill(form)
 	formData, err := json.Marshal(form)
@@ -557,77 +574,7 @@ func (c *Client) UploadBuild(ctx context.Context, owner, project, srpmPath, dir 
 	}
 	_ = mw.Close()
 
-	resp, err := c.request(ctx, http.MethodPost, "/build/create/upload", nil, &buf, mw.FormDataContentType())
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	var b Build
-	if err := decode(resp, &b); err != nil {
-		return nil, err
-	}
-	return &b, nil
-}
-
-// RpmUploadSubmit publishes an already-built RPM directly into the chosen
-// chroots, skipping the SRPM build and dist-git import phases.
-type RpmUploadSubmit struct {
-	Owner, Project, Dir string
-	RpmPath             string
-	Chroots             []string
-	SHA256              string
-}
-
-// UploadRpmBuild sends a multipart request with the RPM as the pkgs file part
-// and the form fields (ownername, projectname, project_dirname, chroots,
-// sha256) as plain form fields. Unlike UploadBuild there is no json part: the
-// endpoint parses the multipart form directly. Chroots repeat per field; an
-// empty list sends no chroots field.
-func (c *Client) UploadRpmBuild(ctx context.Context, in RpmUploadSubmit) (*Build, error) {
-	f, err := os.Open(in.RpmPath)
-	if err != nil {
-		return nil, cerr.Config("cannot open RPM").Wrap(err)
-	}
-	defer f.Close()
-
-	var buf bytes.Buffer
-	mw := multipart.NewWriter(&buf)
-	if err := mw.WriteField("ownername", in.Owner); err != nil {
-		return nil, err
-	}
-	if err := mw.WriteField("projectname", in.Project); err != nil {
-		return nil, err
-	}
-	if in.Dir != "" {
-		if err := mw.WriteField("project_dirname", dirnameFor(in.Project, in.Dir)); err != nil {
-			return nil, err
-		}
-	}
-	for _, ch := range in.Chroots {
-		if err := mw.WriteField("chroots", ch); err != nil {
-			return nil, err
-		}
-	}
-	if in.SHA256 != "" {
-		if err := mw.WriteField("sha256", in.SHA256); err != nil {
-			return nil, err
-		}
-	}
-
-	h := make(textproto.MIMEHeader)
-	h.Set("Content-Disposition", mime.FormatMediaType("form-data",
-		map[string]string{"name": "pkgs", "filename": filepath.Base(in.RpmPath)}))
-	h.Set("Content-Type", "application/x-rpm")
-	pkgsPart, err := mw.CreatePart(h)
-	if err != nil {
-		return nil, err
-	}
-	if _, err := io.Copy(pkgsPart, f); err != nil {
-		return nil, err
-	}
-	_ = mw.Close()
-
-	resp, err := c.request(ctx, http.MethodPost, "/build/create/rpm-upload", nil, &buf, mw.FormDataContentType())
+	resp, err := c.forTransfer().request(ctx, http.MethodPost, "/build/create/upload", nil, &buf, mw.FormDataContentType())
 	if err != nil {
 		return nil, err
 	}

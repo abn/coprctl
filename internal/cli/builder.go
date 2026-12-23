@@ -4,10 +4,13 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/abn/coprctl/internal/cerr"
 	ctrruntime "github.com/abn/coprctl/internal/runtime"
@@ -93,7 +96,7 @@ type containerBuilder struct {
 func (containerBuilder) Name() string { return "container" }
 
 func (c containerBuilder) Available() error {
-	_, err := ctrruntime.Detect(c.prefer)
+	_, err := detectRuntime(c.prefer)
 	return err
 }
 
@@ -124,10 +127,105 @@ func (c containerBuilder) BuildSRPM(ctx context.Context, spec, chroot string, st
 }
 
 func (c containerBuilder) Preflight(ctx context.Context, spec, chroot string, stdout io.Writer) error {
+	dir := filepath.Dir(spec)
+	// Spec code runs in the container and can write to dir, symlinks included.
+	// The root keeps the copies below from reading host files outside it.
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+
+	before, err := srpmTimes(root)
+	if err != nil {
+		return err
+	}
 	if err := c.run(ctx, spec, chroot, []string{"SRPM_ONLY=1", "OUTPUT=/sources/.rpmbuild"}, stdout); err != nil {
 		return err
 	}
-	return c.run(ctx, spec, chroot, []string{"FROM_SRPM=1", "SOURCES=/sources/.rpmbuild", "OUTPUT=/sources/.rpmbuild"}, stdout)
+	stage, err := os.MkdirTemp(dir, ".coprctl-srpm-*")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(stage)
+	if err := fillRebuildStage(root, stage, before); err != nil {
+		return err
+	}
+	return c.run(ctx, spec, chroot, []string{"FROM_SRPM=1", "SOURCES=/sources/" + filepath.Base(stage), "OUTPUT=/sources/.rpmbuild"}, stdout)
+}
+
+// srpmTimes maps each SRPM in .rpmbuild to its modification time.
+func srpmTimes(root *os.Root) (map[string]time.Time, error) {
+	names, err := fs.Glob(root.FS(), ".rpmbuild/*.src.rpm")
+	if err != nil {
+		return nil, err
+	}
+	times := map[string]time.Time{}
+	for _, name := range names {
+		info, err := root.Lstat(name)
+		if err != nil {
+			return nil, err
+		}
+		if info.Mode().IsRegular() {
+			times[name] = info.ModTime()
+		}
+	}
+	return times, nil
+}
+
+// fillRebuildStage fills stage, the SOURCES of the rebuild. The image rebuilds
+// every SRPM it finds there, so it only gets the ones written since before was
+// taken, not those of earlier runs.
+func fillRebuildStage(root *os.Root, stage string, before map[string]time.Time) error {
+	after, err := srpmTimes(root)
+	if err != nil {
+		return err
+	}
+	for name, modified := range after {
+		if old, ok := before[name]; ok && old.Equal(modified) {
+			continue
+		}
+		if err := copyFromRoot(root, name, filepath.Join(stage, path.Base(name))); err != nil {
+			return err
+		}
+	}
+	// The image reads its extra repositories from these paths in SOURCES.
+	repos, err := fs.Glob(root.FS(), ".repos/*.repo")
+	if err != nil {
+		return err
+	}
+	for _, name := range append(repos, ".repos", ".repos.list", ".copr", ".copr-repos") {
+		if err := copyFromRoot(root, name, filepath.Join(stage, filepath.FromSlash(name))); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// copyFromRoot copies the regular file name to dst. Anything else is skipped,
+// including a symlink leading out of root, which dangles in the container too.
+func copyFromRoot(root *os.Root, name, dst string) error {
+	info, err := root.Stat(name)
+	if err != nil || !info.Mode().IsRegular() {
+		return nil
+	}
+	in, err := root.Open(name)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		return err
+	}
+	out, err := os.OpenFile(dst, os.O_CREATE|os.O_EXCL|os.O_WRONLY, info.Mode().Perm())
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		return err
+	}
+	return out.Close()
 }
 
 // nativeBuilder uses spectool + rpmbuild on the host.

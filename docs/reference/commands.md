@@ -91,7 +91,7 @@ description: The full coprctl command tree, generated from the registry.
       - `coprctl skill install` - Install a skill into an agent skills directory
       - `coprctl skill list` - List bundled skills
       - `coprctl skill print` - Print a skill to stdout (default: coprctl)
-    - `coprctl status` - One-shot project health summary; exits 4 on failed builds
+    - `coprctl status` - One-shot health of a project or a build; exits 4 on failed builds
     - `coprctl sync` - Reconcile the manifest against the source repo and Copr
     - `coprctl try` - Local preflight build (container, mock, or native)
     - `coprctl ui` - Interactive project dashboard (degrades to plain output off a TTY)

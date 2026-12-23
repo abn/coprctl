@@ -8,6 +8,7 @@ import (
 
 	"github.com/abn/coprctl/internal/cerr"
 	"github.com/abn/coprctl/internal/copr"
+	"github.com/abn/coprctl/internal/ref"
 	"github.com/abn/coprctl/internal/render"
 )
 
@@ -97,13 +98,16 @@ func newStatusCmd(app *App) *cobra.Command {
 	var out outFlags
 	var quiet bool
 	cmd := &cobra.Command{
-		Use:   "status REF",
-		Short: "One-shot project health summary; exits 4 on failed builds",
+		Use:   "status REF|BUILD_ID",
+		Short: "One-shot health of a project or a build; exits 4 on failed builds",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			r, err := parseRef(cmd, app, args[0])
 			if err != nil {
 				return err
+			}
+			if r.Kind == ref.KindBuild {
+				return buildStatus(cmd, app, &out, r.BuildID, quiet)
 			}
 			c, err := app.ReadClient()
 			if err != nil {
@@ -163,4 +167,24 @@ func newStatusCmd(app *App) *cobra.Command {
 	out.bind(cmd)
 	cmd.Flags().BoolVarP(&quiet, "quiet", "q", false, "suppress output, keep exit code")
 	return cmd
+}
+
+// buildStatus shows one build and reports a failed or canceled one as the
+// project summary does.
+func buildStatus(cmd *cobra.Command, app *App, out *outFlags, id int, quiet bool) error {
+	var b *copr.Build
+	var err error
+	if quiet {
+		c, cliErr := app.ReadClient()
+		if cliErr != nil {
+			return cliErr
+		}
+		b, err = c.GetBuild(cmd.Context(), id)
+	} else {
+		b, err = showBuild(cmd, app, out, id)
+	}
+	if err != nil {
+		return err
+	}
+	return watchOutcome(map[int]string{id: b.State}, untilTerminal)
 }

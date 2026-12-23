@@ -94,3 +94,37 @@ func TestBareGroupPrintsHelp(t *testing.T) {
 		}
 	}
 }
+
+type readCase struct {
+	args string
+	path string // of the first request, with the owner and project it names
+	exit int
+}
+
+// checkReads runs command lines that must reach the server with path.
+func checkReads(t *testing.T, tests []readCase) {
+	t.Helper()
+	for _, tt := range tests {
+		t.Run(tt.args, func(t *testing.T) {
+			var paths []string
+			srv := readOnlyServer(t, &paths)
+			_, _, err := runRoot(t, srv.URL, strings.Fields(tt.args)...)
+			if got := cerr.ExitCodeFor(err); got != tt.exit {
+				t.Fatalf("exit = %d (%v), want %d", got, err, tt.exit)
+			}
+			if len(paths) == 0 || paths[0] != tt.path {
+				t.Errorf("requests = %q, want the first to be %q", paths, tt.path)
+			}
+		})
+	}
+}
+
+func TestStatusOfBuild(t *testing.T) {
+	checkReads(t, []readCase{
+		{"build status 7", "/build/7", 0},
+		{"build show 7", "/build/7", 0},
+		{"status 7", "/build/7", 0},
+		{"status 8", "/build/8", cerr.ExitBuildFailed},
+		{"status 8 --quiet", "/build/8", cerr.ExitBuildFailed},
+	})
+}

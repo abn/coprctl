@@ -76,7 +76,7 @@ func newBuildRebuildCmd(app *App, out *outFlags) *cobra.Command {
 				}
 				failed := failedChroots(prev)
 				if len(failed) == 0 {
-					if isHuman(cmd, out.format) {
+					if isHuman(cmd, out) {
 						fmt.Fprintf(cmd.OutOrStdout(), "no failed chroots to rebuild for build %d\n", buildID)
 						return nil
 					}
@@ -189,7 +189,7 @@ func newBuildReproduceCmd(app *App, out *outFlags) *cobra.Command {
 				result.Timeout = cfg.Timeout
 				result.IsBackground = &cfg.IsBackground
 			}
-			if isHuman(cmd, out.format) {
+			if isHuman(cmd, out) {
 				if rep != nil && rep.Recipe != "" {
 					fmt.Fprintln(cmd.OutOrStdout(), "# Reproduce this build locally at mock-level fidelity")
 					fmt.Fprintln(cmd.OutOrStdout(), "sudo dnf install copr-rpmbuild mock")
@@ -314,7 +314,7 @@ func newBuildGetCmd(app *App, out *outFlags) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if isHuman(cmd, out.format) {
+			if isHuman(cmd, out) {
 				t := render.NewTable("FIELD", "VALUE")
 				t.Add("ID", fmt.Sprintf("%d", b.ID))
 				t.Add("Project", b.OwnerName+"/"+b.ProjectName)
@@ -516,7 +516,7 @@ func newBuildSubmitCmd(app *App, out *outFlags) *cobra.Command {
 					return err
 				}
 				if watch {
-					return watchBuilds(cmd, c, []int{b.ID}, untilTerminal, "plain")
+					return watchBuilds(cmd, c, []int{b.ID}, untilTerminal, &outFlags{})
 				}
 				return nil
 			}
@@ -542,7 +542,7 @@ func newBuildSubmitCmd(app *App, out *outFlags) *cobra.Command {
 					return err
 				}
 				if watch {
-					return watchBuilds(cmd, c, []int{b.ID}, untilTerminal, "plain")
+					return watchBuilds(cmd, c, []int{b.ID}, untilTerminal, &outFlags{})
 				}
 				return nil
 			}
@@ -564,7 +564,7 @@ func newBuildSubmitCmd(app *App, out *outFlags) *cobra.Command {
 					return err
 				}
 				if watch {
-					return watchBuilds(cmd, c, []int{b.ID}, untilTerminal, "plain")
+					return watchBuilds(cmd, c, []int{b.ID}, untilTerminal, &outFlags{})
 				}
 				return nil
 			}
@@ -595,7 +595,7 @@ func newBuildSubmitCmd(app *App, out *outFlags) *cobra.Command {
 				for i, b := range builds {
 					ids[i] = b.ID
 				}
-				return watchBuilds(cmd, c, ids, untilTerminal, "plain")
+				return watchBuilds(cmd, c, ids, untilTerminal, &outFlags{})
 			}
 			return nil
 		},

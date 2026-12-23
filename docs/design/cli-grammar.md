@@ -24,7 +24,7 @@ These flags apply to every command:
 | `--profile NAME` | instance profile (default from config) |
 | `--config PATH` | config file path (default `~/.config/coprctl/config.toml`) |
 | `--output FORMAT` | `json`, `jsonl`, `yaml`, `table`, `plain` |
-| `--fields a,b,c` | project specific fields |
+| `--fields a,b,c` | keep only these top-level fields |
 | `--no-color` / `NO_COLOR` | disable colour |
 | `--quiet` / `-q` | suppress progress, keep results |
 | `--verbose` / `-v` | repeatable; `-vv` logs HTTP requests |

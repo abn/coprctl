@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -52,7 +53,7 @@ func newLogFailuresCmd(app *App, out *outFlags) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if isHuman(cmd, out.format) {
+			if isHuman(cmd, out) {
 				for _, f := range failures {
 					fmt.Fprintf(cmd.OutOrStdout(), "== %s (%s)\n", f.Chroot, f.State)
 					if f.Head != "" {
@@ -74,12 +75,12 @@ func newLogFailuresCmd(app *App, out *outFlags) *cobra.Command {
 
 // consumeEvents prints log events and state changes as JSON lines until done is
 // closed and the bus is drained. A write failure returns immediately.
-func consumeEvents(ctx context.Context, ch chan events.Event, done <-chan struct{}, grep string, w io.Writer) error {
+func consumeEvents(ctx context.Context, ch chan events.Event, done <-chan struct{}, grep string, fields []string, w io.Writer) error {
 	print := func(ev events.Event) error {
 		if grep != "" && ev.Kind == events.KindLogLine && !strings.Contains(ev.Line, grep) {
 			return nil
 		}
-		return printEvent(w, ev)
+		return printEvent(w, ev, fields)
 	}
 	for {
 		select {
@@ -107,7 +108,9 @@ func consumeEvents(ctx context.Context, ch chan events.Event, done <-chan struct
 	}
 }
 
-func printEvent(w io.Writer, ev events.Event) error {
+// printEvent writes one event as a JSON line, reduced to fields when any are
+// named. An event without any of them prints nothing.
+func printEvent(w io.Writer, ev events.Event, fields []string) error {
 	out := map[string]any{
 		"schema": "coprctl.event/v1",
 		"ts":     ev.TS.Format("2006-01-02T15:04:05Z"),
@@ -137,6 +140,16 @@ func printEvent(w io.Writer, ev events.Event) error {
 	}
 	if ev.Err != nil {
 		out["message"] = ev.Err.Error()
+	}
+	if len(fields) > 0 {
+		for k := range out {
+			if !slices.Contains(fields, k) {
+				delete(out, k)
+			}
+		}
+		if len(out) == 0 {
+			return nil
+		}
 	}
 	return render.Render(w, render.FormatJSONL, out)
 }
@@ -193,7 +206,7 @@ func newLogTailCmd(app *App, out *outFlags) *cobra.Command {
 			ctx, cancel := interruptible(cmd.Context())
 			defer cancel()
 
-			go func() { errCh <- consumeEvents(ctx, sub, done, grep, cmd.OutOrStdout()) }()
+			go func() { errCh <- consumeEvents(ctx, sub, done, grep, out.fieldList(), cmd.OutOrStdout()) }()
 
 			tailer = logstream.NewTailer(client, bus)
 			tailer.Follow = follow
@@ -257,7 +270,7 @@ func newLogDetectiveCmd(app *App, out *outFlags) *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("log-detective: %w (fall back to 'coprctl log failures' for local analysis)", err)
 			}
-			if isHuman(cmd, out.format) {
+			if isHuman(cmd, out) {
 				fmt.Fprintf(cmd.OutOrStdout(), "Summary:\n%s\n", expl.Summary)
 				if expl.Suggestion != "" {
 					fmt.Fprintf(cmd.OutOrStdout(), "\nSuggestion:\n%s\n", expl.Suggestion)

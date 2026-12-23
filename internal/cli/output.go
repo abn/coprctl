@@ -22,7 +22,18 @@ type outFlags struct {
 
 func (o *outFlags) bind(cmd *cobra.Command) {
 	cmd.PersistentFlags().StringVarP(&o.format, "output", "o", "auto", "output format: table, plain, json, jsonl, yaml")
-	cmd.PersistentFlags().StringVar(&o.fields, "fields", "", "comma-separated fields to show")
+	cmd.PersistentFlags().StringVar(&o.fields, "fields", "", "comma-separated top-level fields to show")
+}
+
+// fieldList returns the fields named by --fields, or nil when it is unset.
+func (o *outFlags) fieldList() []string {
+	var fields []string
+	for _, f := range strings.Split(o.fields, ",") {
+		if f = strings.TrimSpace(f); f != "" {
+			fields = append(fields, f)
+		}
+	}
+	return fields
 }
 
 // resolveFormat returns the effective output format, resolving the default
@@ -38,10 +49,15 @@ func resolveFormat(cmd *cobra.Command, format string) string {
 	return format
 }
 
-// isHuman reports whether the effective output format is human (table or
-// plain). The auto default is human only on a TTY.
-func isHuman(cmd *cobra.Command, format string) bool {
-	f, err := render.ParseFormat(resolveFormat(cmd, format))
+// isHuman reports whether to print a command's hand-built human output: the
+// effective format is table or plain and --fields is unset. Selected fields are
+// named after the machine shape, so they are always rendered from it. The auto
+// default is human only on a TTY.
+func isHuman(cmd *cobra.Command, o *outFlags) bool {
+	if len(o.fieldList()) > 0 {
+		return false
+	}
+	f, err := render.ParseFormat(resolveFormat(cmd, o.format))
 	if err != nil {
 		return false
 	}
@@ -53,6 +69,18 @@ func renderResult(cmd *cobra.Command, o *outFlags, v any) error {
 	f, err := render.ParseFormat(resolveFormat(cmd, o.format))
 	if err != nil {
 		return cerr.Usage(err.Error())
+	}
+	if fields := o.fieldList(); len(fields) > 0 {
+		projected, unknown, known, err := render.Project(v, fields)
+		if err != nil {
+			return err
+		}
+		// Only warn: the command may already have submitted a build, and a
+		// failure here would read as if it had not.
+		for _, name := range unknown {
+			fmt.Fprintf(cmd.ErrOrStderr(), "warning: unknown field %q (available: %s)\n", name, strings.Join(known, ", "))
+		}
+		v = projected
 	}
 	// Color the human formats only on an interactive terminal, and never when
 	// NO_COLOR is set or TERM is dumb.
@@ -70,7 +98,7 @@ func renderResult(cmd *cobra.Command, o *outFlags, v any) error {
 // renders v machine-readably. build returns the table; it is only called for
 // human output.
 func renderHumanOr(cmd *cobra.Command, o *outFlags, v any, build func() *render.Table) error {
-	if isHuman(cmd, o.format) {
+	if isHuman(cmd, o) {
 		return renderResult(cmd, o, build())
 	}
 	return renderResult(cmd, o, v)

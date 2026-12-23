@@ -1,7 +1,9 @@
 ---
 name: coprctl-debug
-description: Debug a failing Copr build - find why it failed, reproduce
-  it locally with rpmbuilder or mock, and test a fix before pushing.
+description: >-
+  Use when a Fedora Copr build failed, before downloading build logs: find the
+  failing region per chroot, reproduce the failure locally with rpmbuilder or
+  mock, and test a fix before pushing.
 ---
 
 # Debugging a failing Copr build
@@ -17,7 +19,9 @@ Do not ingest a whole build log. Run the failures summariser first:
 coprctl log failures BUILD_ID
 ```
 
-It extracts the failing region from each failed chroot. For a quick
+It extracts the failing region from each failed chroot. Exit 8 means Copr
+already pruned the logs: rebuild to get new ones, since fetching them with curl
+fails as well. For a quick
 plain-language analysis of the root cause, ask the log-detective helper:
 
 ```bash
@@ -55,6 +59,7 @@ fallback (needs mock and privileges).
 
 ```bash
 coprctl build rebuild OWNER/PROJECT/PKG --preflight
+coprctl build watch BUILD_ID --timeout 1h
 ```
 
 ## Rules

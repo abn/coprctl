@@ -92,8 +92,11 @@ Event kinds include `build.state`, `chroot.state`, `log.line`,
   `try` and `build srpm` build a spec on this machine, and uploads read local
   files. A failed command is a result with `isError` set, holding its output
   and the error object.
-- **`coprctl skill print` / `install`** ship agent skills. The `coprctl` skill
-  is generated from the registry; `coprctl-debug` adds the debugging workflow.
+- **`coprctl skill print` / `install`** ship agent skills. `coprctl` is
+  organized by task and ends with a command list generated from the registry;
+  `coprctl-debug` adds the debugging workflow. Their text lives in
+  `internal/cli/skills/`, and a test parses every command they show against the
+  registry.
   `skill install` writes each skill to a `SKILL.md` under a skills root. With
   no skill name it installs every bundled skill. The root is resolved as:
   `--target <dir>` for an explicit location, `--global` for

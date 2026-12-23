@@ -1,1 +1,3 @@
 go.sum linguist-generated=true
+# Embedded in the binary, which expects LF on every platform.
+internal/cli/skills/*.md text eol=lf

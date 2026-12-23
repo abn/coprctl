@@ -1,119 +1,121 @@
 ---
 name: coprctl
-description: Manage Fedora Copr projects, packages, chroots, builds, build
-  logs, and GitHub webhook integrations from the command line.
+description: >-
+  Use for any Fedora Copr task, before copr-cli or curl against the Copr API,
+  including when Copr is one step of a release: check, list, wait for, submit,
+  rebuild, or cancel builds; per-chroot results and build logs; projects,
+  packages, chroots, permissions, and webhooks.
 ---
 
 # coprctl
 
-`coprctl` is the CLI for Fedora Copr. Prefer it over raw `curl` against
-`/api_3` and over `copr-cli`.
+`coprctl` replaces `copr-cli` and direct calls to `/api_3`. Commands are
+`coprctl RESOURCE VERB REF`. A `REF` is `owner/project`, `@group/project`,
+`owner/project/package`, a build id, or the URL of a Copr page.
 
-## Before anything else
-- `coprctl auth status` confirms the profile and warns if the token is near expiry.
-- Output defaults to JSON when stdout is not a TTY.
-- Exit codes are meaningful: 4 = build failed, 8 = not found, 12 = drift.
-- When a command fails, run `coprctl doctor` first: it distinguishes config, auth, and network problems in one shot.
-- `coprctl chroot list` uses a cached catalog when the instance is unreachable; a warning on stderr means it fell back to cache.
-- Group-owned projects use `@group/project`; the group must first be activated in the Copr web UI at `/groups/list/my`.
-- coprctl adds an activation hint when a `@group` owner returns not found (404).
+## Recipes
 
-## Reference
+Check a build, with every chroot:
 
-Generated from the command registry; every command below exists.
+```bash
+coprctl status BUILD_ID
+```
 
-- `coprctl` - A reimagined CLI for the Fedora Copr build system
-  - `coprctl apply` - Reconcile a project to match the manifest
-  - `coprctl auth` - Inspect and manage credentials
-    - `coprctl auth login` - Open the instance API page and import a fresh token
-    - `coprctl auth rotate` - Rotate the API token and update the profile
-    - `coprctl auth status` - Show who you are and whether the token is near expiry
-  - `coprctl build` - Manage Copr builds
-    - `coprctl build cancel` - Cancel a build
-    - `coprctl build delete` - Delete one or more builds
-    - `coprctl build download` - Download a build's artifacts
-    - `coprctl build get` - Show a build
-    - `coprctl build list` - List builds for a project
-    - `coprctl build rebuild` - Rebuild a package from its stored source definition
-    - `coprctl build reproduce` - Print the local mock reproduction recipe from a build log
-    - `coprctl build srpm` - Build a source RPM from a local spec (container, native, or mock)
-    - `coprctl build submit` - Submit a build
-    - `coprctl build watch` - Watch builds until they all finish; exits 4 if one failed or was canceled
-  - `coprctl cache` - Manage local caches
-    - `coprctl cache clear` - Clear the local chroot catalog cache
-  - `coprctl chroot` - The instance chroot catalog (mock chroots)
-    - `coprctl chroot list` - List the chroot catalog
-  - `coprctl compat` - Translate a copr-cli invocation to coprctl
-  - `coprctl completion` - Generate shell completion scripts
-    - `coprctl completion bash` - Generate bash completion
-    - `coprctl completion fish` - Generate fish completion
-    - `coprctl completion powershell` - Generate powershell completion
-    - `coprctl completion zsh` - Generate zsh completion
-  - `coprctl config` - Manage configuration and profiles
-    - `coprctl config import` - Import credentials from pasted copr config, flags, or prompts
-    - `coprctl config migrate` - Import the legacy ~/.config/copr config into a named profile
-    - `coprctl config set` - Set a configuration value (token is read from a prompt, not argv)
-    - `coprctl config show` - Show the effective configuration and where each value came from
-  - `coprctl detect` - Read-only: infer a project setup from a source repository
-  - `coprctl diff` - Show field-level drift between manifest and live project
-  - `coprctl doctor` - Diagnose environment issues
-  - `coprctl export` - Generate a manifest from a live project
-  - `coprctl init` - Scaffold a manifest and create a working Copr project
-  - `coprctl integration` - Configure forge webhook integrations
-    - `coprctl integration disable` - Disable a forge webhook for a project
-    - `coprctl integration github` - GitHub webhook integration
-      - `coprctl integration github enable` - Enable a GitHub webhook for a project
-    - `coprctl integration gitlab` - GitLab webhook integration
-      - `coprctl integration gitlab enable` - Enable a GitLab webhook for a project
-    - `coprctl integration rotate-secret` - Generate a new webhook secret and cache it
-    - `coprctl integration trigger` - Trigger a package rebuild via the Copr webhook receiver
-    - `coprctl integration url` - Print the Copr webhook URL for a project
-  - `coprctl log` - Tail and inspect build logs
-    - `coprctl log detective` - Ask log-detective.com to explain a failing build log
-    - `coprctl log failures` - Extract the failing region from each failed chroot of a build
-    - `coprctl log tail` - Tail build logs (a build id, build/chroot, or ref)
-  - `coprctl mcp` - Model Context Protocol server
-    - `coprctl mcp serve` - Serve the command surface as MCP tools over stdio
-  - `coprctl monitor` - Show a package-by-chroot state matrix for a project
-  - `coprctl package` - Manage Copr packages
-    - `coprctl package create` - Create a package
-    - `coprctl package delete` - Delete a package
-    - `coprctl package edit` - Edit a package's source definition
-    - `coprctl package get` - Show a package's source definition
-    - `coprctl package list` - List packages in a project
-    - `coprctl package reset` - Clear a package's stored source definition
-  - `coprctl project` - Manage Copr projects
-    - `coprctl project chroot` - Manage project chroots
-      - `coprctl project chroot disable` - Disable chroots on a project
-      - `coprctl project chroot enable` - Enable chroots on a project (additive)
-      - `coprctl project chroot get` - Show the generated build config for a project chroot
-      - `coprctl project chroot list` - List the chroots enabled on a project
-    - `coprctl project create` - Create a project
-    - `coprctl project delete` - Delete a project
-    - `coprctl project edit` - Edit project settings
-    - `coprctl project fork` - Fork a project
-    - `coprctl project get` - Show a project
-    - `coprctl project list` - List projects
-    - `coprctl project permission` - Manage project permissions
-      - `coprctl project permission can-build-in` - Check whether a user can build in a project
-      - `coprctl project permission list` - List the permissions of a project
-      - `coprctl project permission request` - Request permissions on a project
-      - `coprctl project permission set` - Set a user's permissions on a project
-    - `coprctl project regenerate-repos` - Regenerate repository metadata for a project
-    - `coprctl project search` - Search projects by name or description
-  - `coprctl rpm` - Inspect local RPM packages
-    - `coprctl rpm list-files` - List the files an RPM package installs
-  - `coprctl schema` - Emit the command tree as JSON or markdown
-  - `coprctl skill` - Print or install bundled agent skills
-    - `coprctl skill install` - Install a skill into an agent skills directory
-    - `coprctl skill list` - List bundled skills
-    - `coprctl skill print` - Print a skill to stdout (default: coprctl)
-  - `coprctl status` - One-shot health of a project or a build; exits 4 on failed builds
-  - `coprctl sync` - Reconcile the manifest against the source repo and Copr
-  - `coprctl try` - Local preflight build (container, mock, or native)
-  - `coprctl ui` - Interactive project dashboard (degrades to plain output off a TTY)
-  - `coprctl validate` - Validate a manifest without any network calls
-  - `coprctl version` - Print version and build information
+Wait for a build. This blocks until it finishes, so do not write a polling loop:
 
-## Related skills
-- `coprctl-debug` - how to debug a failing build and test a fix locally.
+```bash
+coprctl build watch BUILD_ID --timeout 1h
+```
+
+Wait for the build that a push or tag triggers. Note the newest id **before**
+pushing, or an older build can pass for the new one:
+
+```bash
+coprctl build list OWNER/PROJECT --limit 1 --fields id
+git push --follow-tags
+coprctl build watch OWNER/PROJECT --after ID --timeout 1h
+```
+
+Find out why a build failed (the `coprctl-debug` skill has the full workflow):
+
+```bash
+coprctl log failures BUILD_ID
+```
+
+Rebuild a package, or only the chroots that failed:
+
+```bash
+coprctl build rebuild OWNER/PROJECT/PACKAGE
+coprctl build rebuild OWNER/PROJECT/PACKAGE --only-failed BUILD_ID
+```
+
+Submit a local spec or an SRPM and wait for the result:
+
+```bash
+coprctl build submit OWNER/PROJECT --from ./rpm --watch
+coprctl build submit OWNER/PROJECT --source upload --upload ./foo.src.rpm --watch
+```
+
+See the state of a project:
+
+```bash
+coprctl status OWNER/PROJECT
+coprctl monitor OWNER/PROJECT
+coprctl build list OWNER/PROJECT --limit 5 --fields id,state
+```
+
+Create a project that builds on every tag:
+
+```bash
+coprctl project create OWNER/PROJECT --chroot fedora-rawhide-x86_64
+coprctl package create OWNER/PROJECT/PACKAGE --source scm --clone-url URL --spec NAME.spec
+coprctl integration github enable OWNER/PROJECT --repo OWNER/REPO
+```
+
+## Reading results
+
+- Output is JSON when stdout is not a terminal. `--fields id,state` keeps only
+  those top-level fields, and `--output plain` prints a compact table.
+- Trust the exit code: 0 success, 2 usage, 4 a build failed or was canceled,
+  7 authentication, 8 not found, 11 timeout, 12 drift.
+- Errors are JSON on stderr. Follow the `hint`, and retry only when `retryable`
+  is true.
+- Reading needs no credentials. When a write fails, run `coprctl doctor`.
+
+## Delegating
+
+A subagent may not load this skill, and will reach for `copr-cli` if the brief
+mentions it. Name `coprctl` and the exact command in the brief, for example:
+"wait with `coprctl build watch OWNER/PROJECT --after ID`".
+
+## Coming from copr-cli
+
+`copr-cli` verbs that only read also work as `coprctl` verbs. For any other,
+print the equivalent:
+
+```bash
+coprctl compat copr-cli build-package OWNER/PROJECT --name PACKAGE
+```
+
+## Commands
+
+Run any of them with `--help` for its flags.
+
+- `coprctl auth`: login, rotate, status
+- `coprctl build`: cancel, delete, download, get, list, rebuild, reproduce, srpm, submit, watch
+- `coprctl cache`: clear
+- `coprctl chroot`: list
+- `coprctl completion`: bash, fish, powershell, zsh
+- `coprctl config`: import, migrate, set, show
+- `coprctl integration`: disable, rotate-secret, trigger, url
+- `coprctl integration github`: enable
+- `coprctl integration gitlab`: enable
+- `coprctl log`: detective, failures, tail
+- `coprctl mcp`: serve
+- `coprctl package`: create, delete, edit, get, list, reset
+- `coprctl project chroot`: disable, enable, get, list
+- `coprctl project`: create, delete, edit, fork, get, list, regenerate-repos, search
+- `coprctl project permission`: can-build-in, list, request, set
+- `coprctl rpm`: list-files
+- `coprctl skill`: install, list, print
+- `coprctl`: apply, compat, detect, diff, doctor, export, init, monitor, schema, status, sync, try, ui, validate, version

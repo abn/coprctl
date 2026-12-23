@@ -1,90 +1,73 @@
 package cli
 
 import (
+	"embed"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
+	"gopkg.in/yaml.v3"
 
 	"github.com/abn/coprctl/internal/cerr"
 )
 
-// skillSpec describes a bundled skill.
-type skillSpec struct {
-	name        string
-	description string
-	build       func(root *cobra.Command, app *App) string
-}
+//go:embed skills/*.md
+var skillFiles embed.FS
 
-// bundledSkills is the skill registry. The main `coprctl` skill is generated
-// from the command registry so it cannot describe a flag that does not exist;
-// companion skills (e.g. the build-debugging workflow) are curated prose that
-// reference the same commands.
-func bundledSkills() []skillSpec {
-	return []skillSpec{
-		{
-			name:        "coprctl",
-			description: "Manage Fedora Copr projects, packages, chroots, builds, build logs, and GitHub webhook integrations from the command line.",
-			build:       buildMainSkill,
-		},
-		{
-			name:        "coprctl-debug",
-			description: "Debug a failing Copr build: find why it failed, reproduce it locally, and test a fix before pushing.",
-			build:       buildDebugSkill,
-		},
+// skillNames lists the bundled skills. Each is a Markdown file in skills/ whose
+// commands are checked against the registry by a test. {{commands}} is replaced
+// with the command list, so a skill cannot describe a command that is gone.
+var skillNames = []string{"coprctl", "coprctl-debug"}
+
+// renderSkill returns the SKILL.md content of a bundled skill.
+func renderSkill(name string, app *App) (string, error) {
+	if !slices.Contains(skillNames, name) {
+		return "", cerr.Usage(fmt.Sprintf("unknown skill %q (available: %s)", name, strings.Join(skillNames, ", ")))
 	}
+	data, err := skillFiles.ReadFile("skills/" + name + ".md")
+	if err != nil {
+		return "", err
+	}
+	return strings.Replace(string(data), "{{commands}}\n", skillCommands(Root(app)), 1), nil
 }
 
-func findSkill(name string) (*skillSpec, error) {
-	for _, s := range bundledSkills() {
-		if s.name == name {
-			return &s, nil
+// skillDescription returns the description from a skill's front matter.
+func skillDescription(content string) (string, error) {
+	parts := strings.SplitN(content, "---\n", 3)
+	if len(parts) != 3 {
+		return "", fmt.Errorf("skill has no front matter")
+	}
+	var meta struct {
+		Description string `yaml:"description"`
+	}
+	err := yaml.Unmarshal([]byte(parts[1]), &meta)
+	return meta.Description, err
+}
+
+// skillCommands lists the leaf commands, one line per parent, which costs far
+// less context than a line per command.
+func skillCommands(root *cobra.Command) string {
+	var parents []string
+	verbs := map[string][]string{}
+	for _, l := range leafCommands(root) {
+		parent, verb := "", l.path
+		if i := strings.LastIndex(l.path, " "); i >= 0 {
+			parent, verb = l.path[:i], l.path[i+1:]
 		}
+		if verbs[parent] == nil && parent != "" {
+			parents = append(parents, parent)
+		}
+		verbs[parent] = append(verbs[parent], verb)
 	}
-	return nil, fmt.Errorf("unknown skill %q (available: %s)", name, strings.Join(skillNames(), ", "))
-}
-
-func skillNames() []string {
-	names := make([]string, 0, len(bundledSkills()))
-	for _, s := range bundledSkills() {
-		names = append(names, s.name)
-	}
-	return names
-}
-
-func buildMainSkill(root *cobra.Command, _ *App) string {
 	var md strings.Builder
-	md.WriteString("---\n")
-	md.WriteString("name: coprctl\n")
-	md.WriteString("description: Manage Fedora Copr projects, packages, chroots, builds, build\n")
-	md.WriteString("  logs, and GitHub webhook integrations from the command line.\n")
-	md.WriteString("---\n\n")
-	md.WriteString("# coprctl\n\n")
-	md.WriteString("`coprctl` is the CLI for Fedora Copr. Prefer it over raw `curl` against\n")
-	md.WriteString("`/api_3` and over `copr-cli`.\n\n")
-	md.WriteString("## Before anything else\n")
-	md.WriteString("- `coprctl auth status` confirms the profile and warns if the token is near expiry.\n")
-	md.WriteString("- Output defaults to JSON when stdout is not a TTY.\n")
-	md.WriteString("- Exit codes are meaningful: 4 = build failed, 8 = not found, 12 = drift.\n")
-	md.WriteString("- When a command fails, run `coprctl doctor` first: it distinguishes config, auth, and network problems in one shot.\n")
-	md.WriteString("- `coprctl chroot list` uses a cached catalog when the instance is unreachable; a warning on stderr means it fell back to cache.\n")
-	md.WriteString("- Group-owned projects use `@group/project`; the group must first be activated in the Copr web UI at `/groups/list/my`.\n")
-	md.WriteString("- coprctl adds an activation hint when a `@group` owner returns not found (404).\n\n")
-	md.WriteString("## Reference\n\n")
-	md.WriteString("Generated from the command registry; every command below exists.\n\n")
-	walkSkill(root, &md, 0)
-	md.WriteString("\n## Related skills\n")
-	md.WriteString("- `coprctl-debug` - how to debug a failing build and test a fix locally.\n")
+	for _, p := range parents {
+		fmt.Fprintf(&md, "- `coprctl %s`: %s\n", p, strings.Join(verbs[p], ", "))
+	}
+	fmt.Fprintf(&md, "- `coprctl`: %s\n", strings.Join(verbs[""], ", "))
 	return md.String()
-}
-
-func walkSkill(c *cobra.Command, md *strings.Builder, depth int) {
-	WalkCommands(c, func(path []string, sub *cobra.Command) {
-		indent := strings.Repeat("  ", depth+len(path))
-		md.WriteString(fmt.Sprintf("%s- `%s` - %s\n", indent, sub.CommandPath(), sub.Short))
-	})
 }
 
 func newSkillCmd(app *App) *cobra.Command {
@@ -99,8 +82,16 @@ func newSkillCmd(app *App) *cobra.Command {
 			Use:   "list",
 			Short: "List bundled skills",
 			RunE: func(c *cobra.Command, args []string) error {
-				for _, s := range bundledSkills() {
-					fmt.Fprintf(c.OutOrStdout(), "%-20s %s\n", s.name, s.description)
+				for _, name := range skillNames {
+					content, err := renderSkill(name, app)
+					if err != nil {
+						return err
+					}
+					description, err := skillDescription(content)
+					if err != nil {
+						return err
+					}
+					fmt.Fprintf(c.OutOrStdout(), "%-20s %s\n", name, description)
 				}
 				return nil
 			},
@@ -114,11 +105,11 @@ func newSkillCmd(app *App) *cobra.Command {
 				if len(args) == 1 {
 					name = args[0]
 				}
-				sp, err := findSkill(name)
+				content, err := renderSkill(name, app)
 				if err != nil {
 					return err
 				}
-				fmt.Fprint(c.OutOrStdout(), sp.build(Root(app), app))
+				fmt.Fprint(c.OutOrStdout(), content)
 				return nil
 			},
 		},
@@ -147,21 +138,21 @@ func newSkillCmd(app *App) *cobra.Command {
 				}
 				// With no name, install every bundled skill so the main skill's
 				// "Related skills" section never points at something missing.
-				skills := bundledSkills()
+				names := skillNames
 				if len(args) == 1 {
-					sp, err := findSkill(args[0])
+					names = args
+				}
+				for _, name := range names {
+					content, err := renderSkill(name, app)
 					if err != nil {
 						return err
 					}
-					skills = []skillSpec{*sp}
-				}
-				for _, s := range skills {
-					dir := filepath.Join(base, s.name)
+					dir := filepath.Join(base, name)
 					if err := os.MkdirAll(dir, 0o755); err != nil {
 						return err
 					}
 					if err := os.WriteFile(filepath.Join(dir, "SKILL.md"),
-						[]byte(s.build(Root(app), app)), 0o644); err != nil {
+						[]byte(content), 0o644); err != nil {
 						return err
 					}
 				}

@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -14,7 +13,6 @@ import (
 
 	"github.com/abn/coprctl/internal/cerr"
 	"github.com/abn/coprctl/internal/copr"
-	"github.com/abn/coprctl/internal/events"
 	"github.com/abn/coprctl/internal/logstream"
 	"github.com/abn/coprctl/internal/render"
 	ctrruntime "github.com/abn/coprctl/internal/runtime"
@@ -518,7 +516,7 @@ func newBuildSubmitCmd(app *App, out *outFlags) *cobra.Command {
 					return err
 				}
 				if watch {
-					return watchBuild(cmd, app, b.ID)
+					return watchBuilds(cmd, c, []int{b.ID}, untilTerminal, "plain")
 				}
 				return nil
 			}
@@ -544,7 +542,7 @@ func newBuildSubmitCmd(app *App, out *outFlags) *cobra.Command {
 					return err
 				}
 				if watch {
-					return watchBuild(cmd, app, b.ID)
+					return watchBuilds(cmd, c, []int{b.ID}, untilTerminal, "plain")
 				}
 				return nil
 			}
@@ -566,7 +564,7 @@ func newBuildSubmitCmd(app *App, out *outFlags) *cobra.Command {
 					return err
 				}
 				if watch {
-					return watchBuild(cmd, app, b.ID)
+					return watchBuilds(cmd, c, []int{b.ID}, untilTerminal, "plain")
 				}
 				return nil
 			}
@@ -593,11 +591,11 @@ func newBuildSubmitCmd(app *App, out *outFlags) *cobra.Command {
 				return err
 			}
 			if watch {
-				for _, b := range builds {
-					if err := watchBuild(cmd, app, b.ID); err != nil {
-						return err
-					}
+				ids := make([]int, len(builds))
+				for i, b := range builds {
+					ids[i] = b.ID
 				}
+				return watchBuilds(cmd, c, ids, untilTerminal, "plain")
 			}
 			return nil
 		},
@@ -703,91 +701,6 @@ func newBuildDeleteCmd(app *App, out *outFlags) *cobra.Command {
 	}
 	yes = addYesFlag(cmd, yesHelp, true)
 	return cmd
-}
-
-// newBuildWatchCmd polls a build and prints state changes until it reaches a
-// terminal state. It is the plain-text rendering of the same event stream that
-// drives the TUI and JSONL output.
-func newBuildWatchCmd(app *App, out *outFlags) *cobra.Command {
-	var until string
-	cmd := &cobra.Command{
-		Use:   "watch BUILD_ID...",
-		Short: "Watch a build until it reaches a terminal state",
-		Args:  cobra.MinimumNArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			c, err := app.ReadClient()
-			if err != nil {
-				return err
-			}
-			ids, err := parseBuildIDs(args)
-			if err != nil {
-				return err
-			}
-			bus := events.New()
-			defer bus.Close()
-			sub := bus.Subscribe(1024)
-			ctx, cancel := interruptible(cmd.Context())
-			defer cancel()
-			src := &events.PollSource{Client: c, BuildIDs: ids, Interval: pollInterval()}
-			go src.Run(ctx, bus)
-			return watchConsume(ctx, bus, sub, until, out.format, cmd)
-		},
-	}
-	cmd.Flags().StringVar(&until, "until", "terminal", "stop at state (succeeded, failed, canceled, terminal)")
-	return cmd
-}
-
-func watchConsume(ctx context.Context, bus *events.Bus, ch chan events.Event, until, format string, cmd *cobra.Command) error {
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case ev, ok := <-ch:
-			if !ok {
-				return nil
-			}
-			if ev.Kind == events.KindBuildState || ev.Kind == events.KindChrootState {
-				if format == "jsonl" {
-					if err := printEvent(cmd.OutOrStdout(), ev); err != nil {
-						return err
-					}
-				} else {
-					if ev.Chroot != "" {
-						fmt.Fprintf(cmd.OutOrStdout(), "build %d %s: %s -> %s\n", ev.BuildID, ev.Chroot, ev.Prev, ev.State)
-					} else {
-						fmt.Fprintf(cmd.OutOrStdout(), "build %d: %s\n", ev.BuildID, ev.State)
-					}
-				}
-				if ev.Kind == events.KindBuildState && reached(ev.State, until) {
-					return nil
-				}
-			}
-		}
-	}
-}
-
-func reached(state, until string) bool {
-	if until == "terminal" {
-		return copr.IsTerminal(state)
-	}
-	return state == until
-}
-
-// watchBuild polls a single build until it reaches a terminal state, printing
-// state changes. It is the chain target for build submit --watch.
-func watchBuild(cmd *cobra.Command, app *App, buildID int) error {
-	c, err := app.ReadClient()
-	if err != nil {
-		return err
-	}
-	bus := events.New()
-	defer bus.Close()
-	sub := bus.Subscribe(1024)
-	ctx, cancel := interruptible(cmd.Context())
-	defer cancel()
-	src := &events.PollSource{Client: c, BuildIDs: []int{buildID}, Interval: pollInterval()}
-	go src.Run(ctx, bus)
-	return watchConsume(ctx, bus, sub, "terminal", "plain", cmd)
 }
 
 // newBuildSrpmCmd builds a source RPM from a local spec directory using the

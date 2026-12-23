@@ -96,6 +96,9 @@ coprctl build watch 10653539
 coprctl log failures 10653539
 ```
 
+`build watch` takes several build ids and returns once all of them finish. It
+exits 4 if any build failed or was canceled, so it can gate a script.
+
 ## Declarative from here
 
 For repeatable projects, put the state in a `copr.yaml` manifest and reconcile:

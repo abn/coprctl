@@ -21,7 +21,7 @@ description: The full coprctl command tree, generated from the registry.
       - `coprctl build reproduce` - Print the local mock reproduction recipe from a build log
       - `coprctl build srpm` - Build a source RPM from a local spec (container, native, or mock)
       - `coprctl build submit` - Submit a build
-      - `coprctl build watch` - Watch a build until it reaches a terminal state
+      - `coprctl build watch` - Watch builds until they all finish; exits 4 if one failed or was canceled
     - `coprctl cache` - Manage local caches
       - `coprctl cache clear` - Clear the local chroot catalog cache
     - `coprctl chroot` - The instance chroot catalog (mock chroots)

@@ -113,48 +113,103 @@ func isFailed(state string) bool {
 	return state == "failed"
 }
 
-// extractRegion downloads and decodes the log, then extracts the failing
-// region using ordered heuristics: error markers, failed build dependencies,
-// and the region around the final failure marker.
+const (
+	linesBefore = 10
+	linesAfter  = 15
+	tailLines   = 40
+	// causeWindow bounds the generic marker search to the end of the log.
+	// Buildroot setup prints harmless errors long before the real failure.
+	causeWindow = 100
+)
+
+// extractRegion downloads and decodes the log, then extracts the lines around
+// the cause of the failure.
 func extractRegion(ctx context.Context, hc *http.Client, url string, buildID int, chroot, state string) (FailureRegion, error) {
 	lines, err := fetchLines(ctx, hc, url)
 	if err != nil {
 		return FailureRegion{}, err
 	}
 	region := FailureRegion{BuildID: buildID, Chroot: chroot, State: state}
-	// Find the last failure marker.
-	markers := []string{"error:", "Error:", "Failed build dependencies:", "FAILED", "Copr build error:"}
-	idx := -1
-	for i, ln := range lines {
-		for _, m := range markers {
-			if strings.Contains(ln, m) {
-				idx = i
-				break
-			}
-		}
-	}
+	idx := causeIndex(lines)
 	if idx < 0 {
-		// No marker found; show the tail.
 		region.Head = "no failure marker found; showing tail"
-		start := len(lines) - 40
-		if start < 0 {
-			start = 0
-		}
-		region.Lines = lines[start:]
+		region.Lines = lines[max(0, len(lines)-tailLines):]
 		return region, nil
 	}
-	// Show up to 10 lines before the marker through 15 after.
-	start := idx - 10
-	if start < 0 {
-		start = 0
-	}
-	end := idx + 15
-	if end > len(lines) {
-		end = len(lines)
+	end := min(idx+linesAfter, len(lines))
+	for i := idx + 1; i < end; i++ {
+		if isCleanupStart(lines[i]) {
+			end = i
+			break
+		}
 	}
 	region.Head = fmt.Sprintf("failure near line %d of %d", idx+1, len(lines))
-	region.Lines = lines[start:end]
+	region.Lines = lines[max(0, idx-linesBefore):end]
 	return region, nil
+}
+
+// causeIndex returns the line that best explains the failure, or -1. Mock and
+// Copr report every failure again while cleaning up, so the last error in a
+// log is rarely the cause.
+func causeIndex(lines []string) int {
+	if i := lastIndex(lines, func(ln string) bool { return strings.HasPrefix(ln, "RPM build errors:") }); i >= 0 {
+		return rpmCauseIndex(lines, i)
+	}
+	if i := lastIndex(lines, func(ln string) bool { return strings.Contains(ln, "!! Copr timeout") }); i >= 0 {
+		return i
+	}
+	start := max(0, len(lines)-causeWindow)
+	if i := lastIndex(lines[start:], func(ln string) bool {
+		return containsAny(ln, "error:", "Error:", "Failed build dependencies:", "FAILED") &&
+			!strings.HasPrefix(ln, "Copr build error:")
+	}); i >= 0 {
+		return start + i
+	}
+	return lastIndex(lines, func(ln string) bool {
+		return containsAny(ln, "ERROR: Command failed", "Copr build error:")
+	})
+}
+
+// rpmCauseIndex narrows an rpmbuild error summary to its cause. A failed
+// scriptlet only reports its exit status there, so the first error in that
+// scriptlet's own output is used instead.
+func rpmCauseIndex(lines []string, summary int) int {
+	exit := lastIndex(lines[:summary], func(ln string) bool {
+		return strings.HasPrefix(ln, "error: Bad exit status from")
+	})
+	if exit < 0 {
+		return summary
+	}
+	start := lastIndex(lines[:exit], func(ln string) bool { return strings.HasPrefix(ln, "Executing(%") })
+	for i := start + 1; i < exit; i++ {
+		if containsAny(lines[i], ": error: ", ": fatal error: ", "CMake Error", "FAILED", "*** [") {
+			return i
+		}
+	}
+	return exit
+}
+
+// isCleanupStart reports whether mock has moved on from the build.
+func isCleanupStart(ln string) bool {
+	return strings.HasPrefix(ln, "Finish: rpmbuild") || strings.HasPrefix(ln, "ERROR: Exception(")
+}
+
+func lastIndex(lines []string, match func(string) bool) int {
+	for i := len(lines) - 1; i >= 0; i-- {
+		if match(lines[i]) {
+			return i
+		}
+	}
+	return -1
+}
+
+func containsAny(s string, subs ...string) bool {
+	for _, sub := range subs {
+		if strings.Contains(s, sub) {
+			return true
+		}
+	}
+	return false
 }
 
 // fetchLines downloads and decodes a possibly-gzip build log into lines.

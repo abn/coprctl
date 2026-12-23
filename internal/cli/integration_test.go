@@ -658,3 +658,16 @@ func TestIntegrationTriggerNoCloneURL(t *testing.T) {
 		t.Fatal("trigger on an scm package without a clone_url must fail")
 	}
 }
+
+// A transport error names the URL it failed on, and this URL carries the
+// webhook secret.
+func TestPostReceiverErrorMasksSecret(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	srv.Close()
+	for _, base := range []string{srv.URL, "http://bad host"} {
+		err := postReceiver(t.Context(), base+"/webhooks/github/1/s3cret/pkg/", nil, nil)
+		if err == nil || strings.Contains(err.Error(), "s3cret") || !strings.Contains(err.Error(), "****") {
+			t.Errorf("err = %v, want an error with the secret masked", err)
+		}
+	}
+}

@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -276,7 +278,7 @@ func triggerURL(ctx context.Context, app *App, r ref.Ref, pkgName string) (strin
 func postReceiver(ctx context.Context, url string, header http.Header, payload []byte) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(payload))
 	if err != nil {
-		return err
+		return maskURLError(err)
 	}
 	for k, vs := range header {
 		for _, v := range vs {
@@ -286,7 +288,7 @@ func postReceiver(ctx context.Context, url string, header http.Header, payload [
 	client := &http.Client{Timeout: 30 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
-		return err
+		return maskURLError(err)
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
@@ -674,6 +676,16 @@ func profileURL(app *App) string {
 		return ""
 	}
 	return prof.BaseURL()
+}
+
+// maskURLError masks the webhook secret in the URL that net/http and net/url
+// put into their errors.
+func maskURLError(err error) error {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		return cerr.Transport((&url.Error{Op: ue.Op, URL: maskSecret(ue.URL), Err: ue.Err}).Error())
+	}
+	return err
 }
 
 func maskSecret(u string) string {

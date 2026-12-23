@@ -19,6 +19,8 @@ or implementation milestones; repository changes belong in the commit history.
 * **Update**: Rewrote the rpm-upload section of the submitting-builds guide for
   the tarball request format: repeatable `--rpm`, package identity read from the
   RPM headers, and the local `--sha256` check.
+* **Update**: The manifest guide covers `cloneUrl` for building a DistGit source
+  from a fork.
 
 ## 2026-09-20
 

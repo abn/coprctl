@@ -52,6 +52,11 @@ spec:
     admins: [admin1]
 ```
 
+A `distgit` source builds from the repository Copr derives from the package
+name. Set `cloneUrl` to build from a fork instead. Dropping it from the manifest
+later does not clear it on an existing package, because the server keeps stored
+source fields the request omits.
+
 ## Project settings
 
 The `spec.settings` map carries project-level flags. Every field maps to a

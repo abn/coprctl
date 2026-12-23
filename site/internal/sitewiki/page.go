@@ -79,14 +79,14 @@ func renderShell(r *Renderer, p Page, tocHTML, meta, title, desc string) string 
 <a class="skip" href="#content">Skip to content</a>
 <header>
   <nav class="wrap">
-    <div class="brand"><a href="/wiki/"><span class="dollar">$</span>copr<b>ctl</b></a></div>
+    <div class="brand"><a href="/wiki/">$coprctl</a></div>
     <div class="nav-right">
     <ul>
       <li><a href="/">Home</a></li>
       <li><a href="/wiki/">Docs</a></li>
-      <li><a href="https://github.com/abn/coprctl" target="_blank" rel="noopener">GitHub ↗</a></li>
+      <li><a href="https://github.com/abn/coprctl" target="_blank" rel="noopener">GitHub</a></li>
     </ul>
-    <div class="nav-search"><button class="search-btn" id="searchBtn" aria-label="Search documentation" title="Search ( / )"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="5"/><line x1="11.2" y1="11.2" x2="14.5" y2="14.5"/></svg></button></div>
+    <div class="nav-search"><button class="search-btn" id="searchBtn" aria-label="Search documentation" title="Search ( / )"><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="5"/><line x1="11.2" y1="11.2" x2="14.5" y2="14.5"/></svg></button></div>
     </div>
   </nav>
 </header>

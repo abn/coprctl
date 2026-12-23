@@ -1,406 +1,218 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>coprctl: a helper for the Fedora Copr build service</title>
-<meta name="description" content="A command-line and agent interface for the Fedora Copr build service. Copr does the building; coprctl makes it easier to drive, in a terminal or from an agent.">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>coprctl: from spec file to Copr repo, in the terminal</title>
+<meta name="description" content="A command line for Fedora Copr. Set up a project, test it locally, build it, fix what breaks and keep it current.">
+<meta property="og:title" content="coprctl">
+<meta property="og:description" content="From spec file to Copr repo, without leaving the terminal.">
+<meta property="og:type" content="website">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="Docs index for language models">
+<link rel="preload" href="/fonts/red-hat-display.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-:root{
-  --bg:#131009;
-  --bg-2:#1b1610;
-  --line:#2c2418;
-  --ink:#e8dfd0;
-  --ink-dim:#a3998a;
-  --ink-faint:#97897a;
-  --copper:#c97a3d;
-  --copper-hi:#e79a5e;
-  --copper-dark:#8f5427;
-  --ok:#7d9b6a;
-  --mono:"SFMono-Regular",ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
-  --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-}
-*{box-sizing:border-box;margin:0;padding:0}
-.skip{position:absolute;left:12px;top:-48px;z-index:100;font-family:var(--mono);font-size:.82rem;color:var(--ink);background:var(--bg-2);border:1px solid var(--copper);border-radius:6px;padding:10px 14px;transition:top .15s}
-.skip:focus{top:12px}
-html{scroll-behavior:smooth}
-body{background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.6;-webkit-font-smoothing:antialiased}
-a{color:var(--copper);text-decoration:none;border-bottom:1px solid transparent;transition:color .15s,border-color .15s}
-a:hover{color:var(--copper-hi);border-bottom-color:currentColor}
-pre,code,kbd,.term{font-family:var(--mono)}
-.wrap{max-width:1080px;margin:0 auto;padding:0 28px}
+@font-face{font-family:"Red Hat Display";font-weight:700 800;font-display:swap;src:url(/fonts/red-hat-display.woff2) format("woff2")}
+@font-face{font-family:"Red Hat Text";font-weight:400 700;font-display:swap;src:url(/fonts/red-hat-text.woff2) format("woff2")}
+@font-face{font-family:"Red Hat Mono";font-weight:400 600;font-display:swap;src:url(/fonts/red-hat-mono.woff2) format("woff2")}
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#17100b);--ink:light-dark(#21150e,#f6ebe2);--dim:light-dark(#66564b,#bfab9c);
+--line:light-dark(#e2d6cd,#3d2c21);--soft:light-dark(#f8f1ec,#21170f);
+--field:light-dark(#a04a18,#6b3010);--link:light-dark(#96420f,#f0a06a);
+--ok:light-dark(#1f6f5e,#7fd0ba);--bad:light-dark(#a3271c,#ff9c8c);
+--term:light-dark(#1d120b,#2a1c13);--term2:#2c1c12;--tink:#f8ece3;--tdim:#c9b2a1;--patina:#2b7c6a;
+--mono:"Red Hat Mono",ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:80px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p,pre,ul,ol,dl,dd,figure{margin:0;padding:0}ul,ol{list-style:none}
+h1,h2{font-family:"Red Hat Display",system-ui,sans-serif;font-weight:800;line-height:1.06;letter-spacing:-.02em;text-wrap:balance}
+h1{font-size:clamp(34px,4.3vw,54px)}h2{font-size:clamp(28px,3.2vw,40px)}
+h3{font-size:20px;line-height:1.3}
+a{color:var(--link);text-underline-offset:3px}
+code,pre,kbd{font-family:var(--mono)}code{font-size:.93em;overflow-wrap:anywhere}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid light-dark(#1f6f5e,#7fd0ba);outline-offset:3px}
+[hidden]{display:none!important}
+.in{max-width:1240px;margin:auto;padding-inline:max(16px,min(4vw,40px))}
+.lead{color:var(--dim);max-width:60ch;margin-top:14px}
+section{padding-block:clamp(48px,7vw,96px)}
 
-/* ---- copper sheen background ---- */
-body::before{content:"";position:fixed;inset:0;z-index:-1;
-  background:
-    radial-gradient(1200px 500px at 20% -10%,rgba(201,122,61,.08),transparent 60%),
-    radial-gradient(900px 500px at 90% 10%,rgba(201,122,61,.05),transparent 55%),
-    linear-gradient(180deg,var(--bg) 0%,var(--bg) 100%);
-}
 
-/* nav */
-header{position:sticky;top:0;z-index:10;background:rgba(19,16,9,.85);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-nav.wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;height:64px}
-.brand{font-family:var(--mono);font-size:1rem;font-weight:700;letter-spacing:.5px;color:var(--ink);white-space:nowrap}
-.brand .dollar{color:var(--copper)}
-.brand b{color:var(--copper-hi)}
-nav ul{display:flex;gap:6px;list-style:none;flex-wrap:wrap;justify-content:flex-end;align-items:center}
-nav a{font-size:.85rem;color:var(--ink-dim);letter-spacing:.2px}
-nav a:hover{color:var(--ink)}
-.nav-search{display:flex;align-items:center}
-.nav-right{display:flex;align-items:center;gap:16px}
-.search-btn{font-size:.78rem;color:var(--ink-dim);background:var(--bg-2);border:1px solid var(--line);border-radius:8px;padding:8px;min-height:36px;min-width:36px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
-.search-btn:hover{color:var(--ink);border-color:var(--copper-dark);background:rgba(201,122,61,.1)}
-header .nav-right > ul > li > a,.nav-drop summary{display:inline-flex;align-items:center;min-height:36px;padding:8px 12px;border-radius:8px}
-header .nav-right > ul > li > a:hover,.nav-drop summary:hover{background:rgba(201,122,61,.1);color:var(--ink);border-bottom-color:transparent}
-.nav-drop details{position:relative}
-.nav-drop summary{font-size:.85rem;color:var(--ink-dim);letter-spacing:.2px;cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px}
-.nav-drop summary::-webkit-details-marker{display:none}
-.nav-drop summary::marker{content:""}
-.nav-drop summary:hover{color:var(--ink)}
-.nav-drop details[open] ul{position:absolute;top:calc(100% + 12px);right:0;display:block;min-width:190px;background:var(--bg-2);border:1px solid var(--line);border-radius:10px;padding:8px;z-index:20}
-.nav-drop details[open] ul a{display:block;padding:12px 16px;font-size:.85rem;white-space:nowrap}
-@media(max-width:560px){
-  nav.wrap{justify-content:space-between;height:auto;padding:10px 16px;flex-wrap:wrap}
-  nav ul{gap:8px;justify-content:flex-end}
-  nav a{font-size:.75rem}
-  .nav-drop summary{font-size:.75rem}
-  header .nav-right > ul > li > a,.nav-drop summary{padding:8px}
-  .nav-right{gap:8px}
-  .term-body{padding:16px 14px 20px}
-  .code{padding:16px 14px}
-}
+header{background:var(--bg);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+header .in{display:flex;align-items:center;height:64px;gap:4px}
+.brand{font:600 18px var(--mono);margin-right:auto;color:var(--ink);text-decoration:none}
+header a:not(.brand),header button{color:var(--ink);text-decoration:none;font-size:15px;min-height:44px;padding:0 12px;border-radius:8px;display:inline-flex;align-items:center;border:0;background:none}
+header a:not(.brand):hover,header button:hover{background:var(--soft)}
 
-/* hero */
-.hero{padding:96px 0 64px}
-.kicker{font-family:var(--mono);font-size:.78rem;letter-spacing:2.5px;text-transform:uppercase;color:var(--copper);margin-bottom:20px;display:flex;align-items:center;gap:10px}
-.kicker::before{content:"";width:34px;height:1px;background:var(--copper-dim)}
-h1{font-size:clamp(2.3rem,6vw,4rem);font-weight:700;line-height:1.06;letter-spacing:-.02em;margin-bottom:22px}
-h1 .thin{font-weight:400;color:var(--ink-dim)}
-.lede{font-size:clamp(1.05rem,2vw,1.25rem);color:var(--ink-dim);max-width:620px;margin-bottom:40px}
-.lede strong{color:var(--ink);font-weight:600}
-.cta-row{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-bottom:64px}
-.btn{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:.9rem;padding:11px 20px;border:1px solid var(--line);border-radius:8px;background:var(--panel-2);color:var(--ink);transition:border-color .15s,background .15s,color .15s;cursor:pointer}
-.btn .d{color:var(--copper)}
-.btn:hover{background:var(--line);border-color:var(--copper-dim)}
-.btn.solid{background:linear-gradient(180deg,var(--copper-hi),var(--copper));border-color:var(--copper);color:#1a1108;font-weight:700}
-.btn.solid:hover{filter:brightness(1.08);background:linear-gradient(180deg,var(--copper-hi),var(--copper))}
-.copy{font-family:var(--mono);font-size:.8rem;color:var(--ink-faint)}
+.hero{background:var(--field);color:#fff;padding-block:clamp(36px,5vw,72px)}
+.hero .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,4vw,60px);align-items:center}
+.hero .lead{color:#fff;font-size:19px;line-height:1.5;margin-top:20px}
+.hero small{display:block;font-size:15px;margin-top:14px;color:#fff}
+.cmdbox{background:var(--term);color:var(--tink);border-radius:8px;margin-top:28px;display:flex;align-items:flex-start;gap:8px;padding:14px 8px 14px 18px}
+.cmdbox pre{flex:1;font-size:15px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
+.copy{background:var(--term2);border:0;border-radius:6px;min-height:44px;padding:0 14px;font-size:14px;color:var(--tink)}
+.copy:hover{background:#443024}
 
-/* terminal hero */
-.term{background:#0d0a06;border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5),0 0 0 1px rgba(201,122,61,.05) inset}
+.demo{background:var(--term);color:var(--tink);border-radius:14px;overflow:hidden;box-shadow:0 18px 0 -8px rgba(0,0,0,.22)}
+.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--term2)}
+.tabs button{border:0;background:none;min-height:54px;padding:8px;font-weight:500;font-size:15px;line-height:1.2;color:var(--tdim)}
+.tabs button:hover{color:#fff}
+.tabs [aria-selected=true]{background:var(--term);color:#fff;font-weight:700}
+.panel{padding:20px clamp(14px,2vw,24px) 22px}
+.plates{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.plates li{border-radius:6px;padding:10px 11px;background:#50392b;font-size:13px;line-height:1.35;color:#fff;transition:background .35s}
+.plates b{display:block;font:600 14px var(--mono)}
+.plates i{display:block;font-style:normal;margin-top:6px}
+.plates .off{background:none;box-shadow:inset 0 0 0 1px #6b5140;color:var(--tdim)}.plates .ok{background:var(--patina)}.plates .queue{background:#b8571f}.plates .pick{outline:2px solid #f3a876;outline-offset:2px}
+.say{margin:20px 0 12px;font-size:17px;font-weight:500}
+.out{background:#120a06;border-radius:8px;padding:14px 16px;font-size:14px;line-height:1.7;min-height:200px;white-space:pre-wrap;overflow-wrap:anywhere}
+.out em{font-style:normal;color:var(--tdim)}.out strong{color:#ffb488;font-weight:600}
+.real{font-size:14px;color:var(--tdim);margin-top:12px}
 
-/* install tabs */
-.install-tabs{display:flex;gap:4px;padding:10px 12px 0;border-bottom:1px solid var(--line);background:var(--panel-2)}
-.install-tabs button{font-family:var(--mono);font-size:.8rem;color:var(--ink-dim);background:none;border:1px solid transparent;border-bottom:none;border-radius:8px 8px 0 0;padding:8px 14px;min-height:44px;cursor:pointer}
-.install-tabs button:hover{color:var(--ink)}
-.install-tabs button.active{color:var(--copper-hi);background:#0d0a06;border-color:var(--line)}
-.install-pane{display:none;padding:22px 24px 26px;font-size:.9rem;line-height:1.9}
-.install-pane.active{display:block}
-.install-pane .ln{display:block;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}
-.install-note{color:var(--ink-dim);font-size:.82rem;margin-top:14px;line-height:1.7}
-.term-head{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--panel-2)}
-.dots{display:flex;gap:6px}
-.dots i{width:11px;height:11px;border-radius:50%;background:var(--line)}
-.dots i:nth-child(1){background:#b4553d}
-.dots i:nth-child(2){background:#c08a3c}
-.dots i:nth-child(3){background:#5f8a4a}
-.term-title{margin-left:8px;font-family:var(--mono);font-size:.75rem;color:var(--ink-faint)}
-.term-body{padding:22px 24px 26px;font-size:.9rem;line-height:1.85;min-height:261px;overflow:hidden}
-.term-body .ln{display:block;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}
-.prompt{color:var(--copper)}
-.cmd{color:var(--ink)}
-.arg{color:var(--copper-hi)}
-.out{color:var(--ink-dim)}
-.ok{color:var(--ok)}
-.dim{color:var(--ink-faint)}
-.cursor{display:inline-block;width:8px;height:1.1em;background:var(--copper);vertical-align:text-bottom;animation:blink 1s steps(1) infinite;margin-left:2px}
-@keyframes blink{50%{opacity:0}}
 
-/* sections */
-section{padding:72px 0;border-top:1px solid var(--line)}
-.s-head{display:flex;align-items:baseline;gap:16px;margin-bottom:40px}
-.s-num{font-family:var(--mono);font-size:.8rem;color:var(--copper);letter-spacing:1px}
-h2{font-size:clamp(1.5rem,3vw,2.1rem);font-weight:650;letter-spacing:-.015em}
-h2 span{color:var(--ink-dim);font-weight:400}
-.sub{color:var(--ink-dim);max-width:560px;margin-top:10px;font-size:1rem}
+.yaml{background:var(--soft)}.fix ol{counter-reset:s;display:grid;gap:22px;margin-top:28px}.fix ol li{display:grid;gap:8px}.fix ol code{background:var(--soft);border-radius:8px;padding:12px 14px;font-size:15px}
+.move{background:var(--soft)}.move .in{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:clamp(28px,5vw,72px)}
+.pairs li{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:6px 24px;padding:16px 0;border-bottom:1px solid var(--line);font:15px/1.5 var(--mono);overflow-wrap:anywhere}
+.pairs li:first-child{font:500 15px "Red Hat Text",sans-serif;color:var(--dim);padding-top:0}
+.pairs span:first-child{color:var(--dim)}.pairs li:not(:first-child) span:last-child{font-weight:600}
 
-.grid{display:grid;gap:22px}
-.g3{grid-template-columns:repeat(3,1fr)}
-.g2{grid-template-columns:repeat(2,1fr)}
-@media(max-width:820px){.g3,.g2{grid-template-columns:1fr}}
+.auto .in,.split .in{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(28px,5vw,72px);align-items:center}
+.codes{display:grid;grid-template-columns:auto 1fr;gap:10px 18px;margin-top:26px;align-items:baseline}
+.codes dt{font:600 24px var(--mono);color:var(--link)}
+.auto pre,.split pre{background:var(--term);color:var(--tink);border-radius:10px;padding:20px;font-size:14px;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere}
+.split pre strong{color:#ffb488}.auto pre em,.split pre em{font-style:normal;color:var(--tdim)}
 
-.card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:26px;transition:transform .15s,border-color .15s}
-.card:hover{transform:translateY(-2px);border-color:var(--copper-dim)}
-.card .mono{font-family:var(--mono);color:var(--copper);font-size:.85rem;margin-bottom:12px}
-.card h3{font-size:1.05rem;font-weight:650;margin-bottom:8px}
-.card p{color:var(--ink-dim);font-size:.92rem}
-.card ul{list-style:none;margin-top:12px}
-.card li{color:var(--ink-dim);font-size:.88rem;padding:4px 0;border-top:1px solid var(--line);display:flex;gap:10px}
-.card li code{color:var(--ink);font-size:.82rem}
-.card li span{color:var(--ink-faint);font-size:.8rem;margin-left:auto;white-space:nowrap}
+.end{background:#1f5f51;color:#fff}
+.end .in{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(28px,5vw,72px);align-items:start}
+.end .lead{color:#fff}.end a{color:#fff}
+.end .cmdbox{margin-top:10px}.end .cmdbox+h3{margin-top:26px}
+footer{padding-block:28px;font-size:15px}footer .in{display:flex;flex-wrap:wrap;gap:8px 24px}footer .in span{margin-right:auto;color:var(--dim)}
 
-/* grammar diagram */
-.grammar{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;background:var(--panel-2);border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.g-ph{flex:1;min-width:120px;padding:28px 20px;text-align:center;border-right:1px solid var(--line)}
-.g-ph:last-child{border-right:none}
-.g-ph .k{font-family:var(--mono);font-size:.72rem;letter-spacing:1.5px;text-transform:uppercase;color:var(--ink-faint);margin-bottom:14px}
-.g-ph .v{font-family:var(--mono);font-size:clamp(1rem,2.2vw,1.5rem);color:var(--ink)}
-.g-ph .v b{color:var(--copper)}
-.g-ph .e{color:var(--ink-dim);font-size:.85rem;margin-top:10px}
-.g-arrow{display:flex;align-items:center;color:var(--copper-dim);font-family:var(--mono);padding:0 6px}
-@media(max-width:820px){
-  .grammar{flex-direction:column}
-  .g-ph{border-right:none;border-bottom:1px solid var(--line)}
-  .g-ph:last-child{border-bottom:none}
-  .g-arrow{justify-content:center;padding:6px 0}
-  .g-arrow::before{content:"↓";display:block}
-  .g-arrow span{display:none}
-}
-
-/* terminal strip (code block) */
-.code{background:#0d0d06;border:1px solid var(--line);border-radius:12px;padding:20px 24px;font-size:.88rem;line-height:1.9}
-.code .ln{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;display:block}
-.cmt{color:var(--ink-faint)}
-.code .pl{color:var(--copper-hi)}
-.code .str{color:var(--ok)}
-
-/* feature rows */
-.feat{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center;padding:24px 0}
-.feat:nth-child(even){direction:rtl}
-.feat:nth-child(even)>*{direction:ltr}
-.feat .txt h3{font-size:1.25rem;margin-bottom:10px}
-.feat .txt p{color:var(--ink-dim);font-size:.98rem}
-.feat .txt .tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
-.tag{font-family:var(--mono);font-size:.72rem;color:var(--ink-dim);border:1px solid var(--line);padding:4px 10px;border-radius:99px}
-@media(max-width:820px){.feat,.feat:nth-child(even){grid-template-columns:1fr;direction:ltr}}
-
-/* install */
-.install{display:flex;gap:14px;flex-wrap:wrap}
-.install pre{flex:1;min-width:260px}
-
-/* footer */
-footer{border-top:1px solid var(--line);padding:40px 0 56px;color:var(--ink-faint);font-size:.85rem}
-footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
-footer .mono{color:var(--ink-dim)}
-footer a{color:var(--ink-dim)}
-footer a:hover{color:var(--copper)}
-.search-backdrop{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);display:none;align-items:flex-start;justify-content:center;padding:12vh 16px 16px}
+.skip{position:absolute;left:12px;top:-60px;z-index:100;background:var(--bg);color:var(--ink);border:1px solid var(--link);border-radius:8px;padding:10px 14px}.skip:focus{top:10px}
+.prompt{margin-top:28px}.prompt .cmdbox{margin-top:10px}.auto .prompt pre{background:none;border-radius:0;padding:0}
+.search-backdrop{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.55);display:none;align-items:flex-start;justify-content:center;padding:12vh 16px 16px}
 .search-backdrop.open{display:flex}
-.search-modal{width:min(620px,100%);background:var(--bg-2);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.55)}
+.search-modal{width:min(620px,100%);background:var(--bg);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .search-head{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
-.search-input{flex:1;min-width:0;font-family:var(--sans);font-size:1rem;color:var(--ink);background:none;border:none;outline:none}
-.search-close{background:none;border:1px solid var(--line);border-radius:6px;padding:6px 8px;cursor:pointer;color:var(--ink-dim)}
+.search-input{flex:1;font:inherit;color:var(--ink);background:none;border:0;min-height:36px}
+.search-close{background:none;border:0;min-height:44px;padding:0 8px}
 .search-results{max-height:50vh;overflow-y:auto}
-.search-empty{padding:18px;color:var(--ink-faint);font-size:.9rem}
-.search-hit{display:block;padding:10px 16px;border-bottom:1px solid var(--line);border-left:2px solid transparent}
-.search-hit:last-child{border-bottom:none}
-.search-hit.on,.search-hit:hover{background:rgba(201,122,61,.08);border-left-color:var(--copper)}
-.search-hit-title{color:var(--ink);font-size:.92rem;font-weight:600}
-.search-hit-crumb{font-family:var(--mono);font-size:.7rem;color:var(--ink-faint);margin:2px 0}
-.search-hit-snip{color:var(--ink-dim);font-size:.84rem}
-.search-hit-snip mark{color:var(--copper-hi);background:none}
-.search-foot{display:flex;justify-content:space-between;gap:12px;padding:10px 16px;border-top:1px solid var(--line);font-size:.75rem;color:var(--ink-faint)}
-.search-foot kbd,.search-close kbd{font-family:var(--mono);font-size:.68rem;color:var(--ink-faint);border:1px solid var(--line);border-radius:4px;padding:1px 6px;background:var(--bg)}
-@media(prefers-reduced-motion:reduce){
-  html{scroll-behavior:auto}
-  *,*::before,*::after{transition:none!important;animation:none!important}
-  .cursor{display:none}
-}
+.search-empty{padding:18px;color:var(--dim)}
+.search-hit{display:block;padding:10px 16px;border-bottom:1px solid var(--line);text-decoration:none}
+.search-hit.on,.search-hit:hover{background:var(--soft)}
+.search-hit-title{color:var(--ink);font-weight:700}
+.search-hit-crumb,.search-hit-snip{color:var(--dim);font-size:14px}
+.search-hit-snip mark{color:var(--link);background:none;font-weight:700}
+.search-foot{display:flex;justify-content:space-between;gap:12px;padding:10px 16px;font-size:14px;color:var(--dim)}
+.search-modal kbd{border:1px solid var(--line);border-radius:4px;padding:1px 6px;font-size:13px}
+@media(max-width:940px){.hero .in,.move .in,.auto .in,.split .in,.end .in{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){body{font-size:16px}.plates{grid-template-columns:repeat(2,minmax(0,1fr))}.plates li{padding:8px 10px}.plates i{margin-top:2px}.tabs button{font-size:13px;padding:6px 4px}.pairs li{grid-template-columns:minmax(0,1fr)}.pairs li:first-child{display:none}header a.opt:not(.brand){display:none}header .in{gap:0}header a:not(.brand),header button{padding:0 9px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-
 <a class="skip" href="#content">Skip to content</a>
-
-<header>
-  <nav class="wrap">
-    <div class="brand"><span class="dollar">$</span>copr<b>ctl</b></div>
-    <div class="nav-right">
-    <ul>
-      <li class="nav-drop"><details>
-        <summary>Home</summary>
-        <ul>
-          <li><a href="#grammar">Grammar</a></li>
-          <li><a href="#capabilities">Capabilities</a></li>
-          <li><a href="#why">Why</a></li>
-          <li><a href="#install">Install</a></li>
-        </ul>
-      </details></li>
-      <li><a href="/wiki/">Docs</a></li>
-      <li><a href="https://github.com/abn/coprctl" target="_blank" rel="noopener">GitHub ↗</a></li>
-    </ul>
-    <div class="nav-search"><button class="search-btn" id="searchBtn" aria-label="Search documentation" title="Search ( / )"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="5"/><line x1="11.2" y1="11.2" x2="14.5" y2="14.5"/></svg></button></div>
-    </div>
-  </nav>
-</header>
-
-<div class="wrap" id="content">
-
-  <section id="install" style="border:none;padding:96px 0 40px">
-    <div class="kicker">Fedora Copr · one binary · no runtime</div>
-    <h1>A friendlier front end<br><span>to Fedora Copr.</span></h1>
-    <p class="lede"><strong>coprctl</strong> is a command-line and agent interface for the <strong>Fedora Copr</strong> build service. Copr does the heavy lifting: it turns your sources into signed RPM repositories. coprctl makes that easier to drive, in a terminal or from an agent.</p>
-
-    <div class="term">
-      <div class="install-tabs" role="tablist" aria-label="Install methods">
-        <button class="active" data-tab="copr" role="tab" id="tab-copr" aria-controls="pane-copr" aria-selected="true">Install via Copr</button>
-        <button data-tab="go" role="tab" id="tab-go" aria-controls="pane-go" aria-selected="false" tabindex="-1">Install via Go</button>
-        <button data-tab="configure" role="tab" id="tab-configure" aria-controls="pane-configure" aria-selected="false" tabindex="-1">Configure</button>
-      </div>
-      <div class="install-pane active" data-pane="copr" role="tabpanel" id="pane-copr" aria-labelledby="tab-copr" tabindex="0">
-        <span class="ln"><span class="cmt"># the project's own Copr repo</span></span>
-        <span class="ln"><span class="pl">$</span> dnf copr enable abn/coprctl</span>
-        <span class="ln"><span class="pl">$</span> dnf install coprctl</span>
-        <div class="install-note">The simplest path on Fedora. The Copr repo installs the binary and keeps it updated with your distro.</div>
-      </div>
-      <div class="install-pane" data-pane="go" role="tabpanel" id="pane-go" aria-labelledby="tab-go" tabindex="0" hidden>
-        <span class="ln"><span class="cmt"># a single static binary, from source</span></span>
-        <span class="ln"><span class="pl">$</span> go install github.com/abn/coprctl/cmd/coprctl@latest</span>
-        <div class="install-note">Works anywhere with the Go toolchain. One binary, no runtime.</div>
-      </div>
-      <div class="install-pane" data-pane="configure" role="tabpanel" id="pane-configure" aria-labelledby="tab-configure" tabindex="0" hidden>
-        <span class="ln"><span class="cmt"># existing Copr credentials are picked up automatically</span></span>
-        <span class="ln"><span class="pl">$</span> coprctl auth status</span>
-        <span class="ln"><span class="cmt"># fresh, or to add another instance</span></span>
-        <span class="ln"><span class="pl">$</span> coprctl auth login</span>
-        <div class="install-note">If you already use Copr, coprctl reads <code>~/.config/copr</code> with no import. <code>auth login</code> sets up a fresh token or an extra instance.</div>
-      </div>
-    </div>
-  </section>
-
-  <section class="hero">
-    <div class="term">
-      <div class="term-head">
-        <div class="dots"><i></i><i></i><i></i></div>
-<div class="term-title">coprctl: a first build</div>
-      </div>
-      <div class="term-body" id="term" aria-hidden="true"></div>
-    </div>
-  </section>
-
-  <section id="grammar">
-    <div class="s-head">
-      <div class="s-num">/01</div>
-      <div><h2>One grammar, <span>everywhere.</span></h2></div>
-    </div>
-    <p class="sub">Every command is <code>coprctl &lt;resource&gt; &lt;verb&gt; [ref]</code>. A new source type is a flag value, never a new command. Learn it once, drive it by hand or by machine.</p>
-    <div style="height:34px"></div>
-    <div class="grammar">
-      <div class="g-ph"><div class="k">binary</div><div class="v">coprctl</div><div class="e">the single static tool</div></div>
-      <div class="g-arrow"><span>→</span></div>
-      <div class="g-ph"><div class="k">resource · the noun</div><div class="v">project, build, <b>log</b></div><div class="e">what you are acting on</div></div>
-      <div class="g-arrow"><span>→</span></div>
-      <div class="g-ph"><div class="k">verb</div><div class="v">list, watch, <b>tail</b></div><div class="e">what you want done</div></div>
-      <div class="g-arrow"><span>→</span></div>
-      <div class="g-ph"><div class="k">ref</div><div class="v">owner/project[:dir]</div><div class="e">the one reference syntax</div></div>
-    </div>
-    <div style="height:40px"></div>
-    <div class="code">
-      <span class="ln"><span class="pl">$ coprctl</span> build watch me/hello <span class="cmt"># tail a build to completion</span></span>
-      <span class="ln"><span class="pl">$ coprctl</span> log tail <span class="str">me/hello</span> --chroot fedora-rawhide-x86_64</span>
-      <span class="ln"><span class="pl">$ coprctl</span> project list <span class="str">--output json</span> <span class="cmt"># pipes → json by default</span></span>
-    </div>
-  </section>
-
-  <section id="capabilities">
-    <div class="s-head">
-      <div class="s-num">/02</div>
-      <div><h2>Built for <span>people and agents.</span></h2></div>
-    </div>
-    <div class="grid g3">
-      <div class="card">
-        <div class="mono">live logs</div>
-        <h3>Tail builds without polling.</h3>
-        <p>Watch the logs Copr already produces, across chroots, with one command.</p>
-        <ul>
-          <li><code>coprctl log tail</code><span>multi-chroot</span></li>
-          <li><code>coprctl build watch</code><span>to completion</span></li>
-        </ul>
-      </div>
-      <div class="card">
-        <div class="mono">machine-readable</div>
-        <h3>Structured output.</h3>
-        <p><code>--output json|jsonl|yaml</code> on every command. Human output is a rendering of the same structs.</p>
-        <ul>
-          <li><code>stable exit codes</code><span>4·8·9·12</span></li>
-          <li><code>structured errors</code><span>code + hint</span></li>
-        </ul>
-      </div>
-      <div class="card">
-        <div class="mono">declarative</div>
-        <h3>Project state as code.</h3>
-        <p>A <code>copr.yaml</code> manifest describes the project; <code>apply</code>, <code>diff</code>, and <code>export</code> reconcile it against Copr.</p>
-        <ul>
-          <li><code>coprctl apply</code><span>reconcile</span></li>
-          <li><code>coprctl diff</code><span>drift = exit 12</span></li>
-        </ul>
-      </div>
-      <div class="card">
-        <div class="mono">agent-first</div>
-        <h3>Agents get the same surface.</h3>
-        <p>The agent skill is generated from the command registry, so it cannot drift from the CLI. MCP, schema, and completions all come from one source.</p>
-        <ul>
-          <li><code>schema output</code><span>drives agents</span></li>
-          <li><code>generated skill</code><span>never drifts</span></li>
-        </ul>
-      </div>
-      <div class="card">
-        <div class="mono">webhooks</div>
-        <h3>Rebuilds on tag, wired up.</h3>
-        <p>GitHub integrations configured in one call, defaulting to tag-only triggers.</p>
-        <ul>
-          <li><code>integration enable</code><span>one command</span></li>
-          <li><code>tag-only default</code><span>deliberate releases</span></li>
-        </ul>
-      </div>
-      <div class="card">
-        <div class="mono">instance-agnostic</div>
-        <h3>Point it at any Copr.</h3>
-        <p>Production, staging, openEuler, or self-hosted. Profiles are first-class and swap in one flag.</p>
-        <ul>
-          <li><code>--profile NAME</code><span>swap instance</span></li>
-          <li><code>offline catalog</code><span>cached chroots</span></li>
-        </ul>
-      </div>
-    </div>
-  </section>
-
-  <section id="why">
-    <div class="s-head">
-      <div class="s-num">/03</div>
-      <div><h2>Why a wrapper <span>at all.</span></h2></div>
-    </div>
-    <div class="grid g2">
-      <div class="card">
-        <h3>Copr works, the CLI lags it.</h3>
-        <p>coprctl keeps Copr's vocabulary and API, and fixes the ergonomics around them: one grammar, live logs, declarative state.</p>
-      </div>
-      <div class="card">
-        <h3>Nothing else to install.</h3>
-        <p>A single static binary. Copr does the building; coprctl just talks to it. No runtime, no dependencies.</p>
-      </div>
-      <div class="card">
-        <h3>Read without configuring.</h3>
-        <p>Browsing, monitoring, and log reading fall back to anonymous access when no profile is set. Writes still ask for credentials.</p>
-      </div>
-      <div class="card">
-        <h3>Text first, TUI only where it helps.</h3>
-        <p>A dashboard appears only when it beats text and never blocks automation. Default output stays a clean stream.</p>
-      </div>
-    </div>
-  </section>
-
+<header><div class="in">
+<a class="brand" href="/">$coprctl</a>
+<a class="opt" href="#copr-cli">From copr-cli</a><a class="opt" href="#scripts">Scripts and agents</a>
+<a href="/wiki/">Docs</a><a href="https://github.com/abn/coprctl">GitHub</a>
+<button id="searchBtn" aria-label="Search the docs" title="Search ( / )"><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="5"/><path d="M11 11l3.500 3.500"/></svg></button>
+</div></header>
+<main id="content">
+<div class="hero"><div class="in">
+<div>
+<h1>From spec file to Copr repo, without leaving the terminal.</h1>
+<p class="lead">coprctl is a command line for Fedora Copr. Set up a project, test it locally, build it, fix what breaks and keep it current.</p>
+<div class="cmdbox"><pre>sudo dnf copr enable abn/coprctl
+sudo dnf install coprctl</pre><button class="copy">Copy</button></div>
+<small>Already use copr-cli? Your <code>~/.config/copr</code> works as it is.</small>
 </div>
+<div class="demo">
+<div class="tabs" role="tablist" aria-label="Stages of a package" id="tabs"><button role="tab" id="t0" aria-controls="panel" aria-selected="true">Set up</button><button role="tab" id="t1" aria-controls="panel" aria-selected="false" tabindex="-1">Test</button><button role="tab" id="t2" aria-controls="panel" aria-selected="false" tabindex="-1">Build</button><button role="tab" id="t3" aria-controls="panel" aria-selected="false" tabindex="-1">Fix</button><button role="tab" id="t4" aria-controls="panel" aria-selected="false" tabindex="-1">Keep up</button></div>
+<div class="panel" role="tabpanel" id="panel" aria-labelledby="t0">
+<ul class="plates" id="plates"><li><b>fedora-43</b>x86_64<i>enabled</i></li><li><b>fedora-44</b>x86_64<i>enabled</i></li><li><b>fedora-45</b>x86_64<i>enabled</i></li><li><b>rawhide</b>x86_64<i>enabled</i></li></ul>
+<p class="say" id="say">Reads your spec, writes copr.yaml and creates the project.</p>
+<pre class="out" id="out">$ coprctl init --owner you --name hello \
+    --chroot fedora-43-x86_64 --chroot fedora-44-x86_64 \
+    --chroot fedora-45-x86_64 --chroot fedora-rawhide-x86_64
 
-<footer>
-  <div class="wrap">
-    <div><span class="mono">$ coprctl &lt;resource&gt; &lt;verb&gt; [ref]</span></div>
-    <div>coprctl · one binary · no runtime</div>
-    <div><a href="https://github.com/abn/coprctl" target="_blank" rel="noopener">Source on GitHub ↗</a></div>
-    <div><a href="/wiki/changelog.html">Changelog</a></div>
-  </div>
-</footer>
+<em># only looking? this changes nothing</em>
+$ coprctl detect ./rpm</pre>
+<p class="real">Example project. Each tile is one chroot.</p>
+</div></div>
+</div></div>
+
+<section class="split yaml" id="config"><div class="in">
+<div><h2>One file describes the project.</h2>
+<p class="lead">Chroots, packages and settings live in <code>copr.yaml</code>, next to your spec. Review changes in a pull request instead of clicking through the web UI.</p>
+<dl class="codes" style="grid-template-columns:minmax(0,1fr)">
+<div><code><strong>coprctl export</strong></code><dd>write the file from a project you already have</dd></div>
+<div><code><strong>coprctl diff</strong></code><dd>see what has drifted from it</dd></div>
+<div><code><strong>coprctl apply</strong></code><dd>bring the project back in line</dd></div></dl></div>
+<pre>apiVersion: coprctl/v1
+kind: Project
+metadata:
+  owner: you
+  name: hello
+spec:
+  chroots:
+    enabled:
+      - fedora-45-x86_64
+      - fedora-rawhide-x86_64
+  packages:
+    - name: hello
+      source:
+        type: scm
+        cloneUrl: https://github.com/you/hello
+        spec: hello.spec
+      timeout: 36000</pre>
+</div></section>
+
+<section class="split fix" id="fix"><div class="in">
+<div><h2>When a build fails, skip the log.</h2>
+<ol><li>See why each chroot failed<code>coprctl log failures 11289154</code></li>
+<li>Get the command Copr ran, to run it yourself<code>coprctl build reproduce 11289154/fedora-45-x86_64</code></li>
+<li>Rebuild only what failed<code>coprctl build rebuild you/hello/hello --only-failed 11289154</code></li></ol></div>
+<div><pre>$ coprctl log failures 11289154
+
+== fedora-45-x86_64 (failed)
+   failure near line 3275 of 3276
+   <em>[561/577] : &amp;&amp; /usr/bin/g++ -O2 …</em>
+   <strong>!! Copr timeout =&gt; sending INT</strong></pre>
+<p class="lead">A real build, trimmed. The answer was one line out of 3,276: it ran out of time.</p></div>
+</div></section>
+
+<section class="move" id="copr-cli"><div class="in">
+<div><h2>You already know most of it.</h2><p class="lead">Same words as Copr, in one order: thing, action, target. Not sure of a command? <code>coprctl compat</code> translates it for you.</p></div>
+<ul class="pairs">
+<li><span>With copr-cli</span><span>With coprctl</span></li>
+<li><span>copr-cli watch-build 11289154</span><span>coprctl build watch 11289154</span></li>
+<li><span>copr-cli list-builds you/hello</span><span>coprctl build list you/hello</span></li>
+<li><span>copr-cli cancel 11289154</span><span>coprctl build cancel 11289154</span></li>
+<li><span>copr-cli monitor you/hello</span><span>coprctl monitor you/hello</span></li>
+</ul></div></section>
+
+<section class="auto" id="scripts"><div class="in">
+<div><h2>Safe to put in a script, or hand to an agent.</h2>
+<p class="lead">Piped output is JSON. Exit codes say what happened. The MCP server is read-only until you allow writes.</p>
+<dl class="codes"><dt>4</dt><dd>the build failed</dd><dt>8</dt><dd>not found</dd><dt>12</dt><dd>the project has drifted from its manifest</dd></dl></div>
+<div><pre><em># CI: stop the release if anything is red</em>
+coprctl status you/hello --quiet || exit 1
+
+<em># agents that speak MCP</em>
+coprctl mcp serve</pre>
+<div class="prompt"><h3>Add it to your agent</h3>
+<div class="cmdbox"><pre>Set up coprctl, the command line for Fedora Copr, using https://coprctl.lab.abn.is/llms.txt. Install its two skills, coprctl and coprctl-debug, into your skills directory. Ask me before running sudo or using my Copr token.</pre><button class="copy">Copy</button></div></div></div>
+</div></section>
+
+<section class="end" id="install"><div class="in">
+<div><h2>Install it from Copr, of course.</h2><p class="lead">Packaged for Fedora, EPEL and openSUSE, on x86_64 and aarch64. One binary, MIT licensed.</p><p class="lead"><a href="/wiki/usage/quickstart.html">Read the quick start</a></p></div>
+<div><h3>Fedora</h3><div class="cmdbox"><pre>sudo dnf copr enable abn/coprctl
+sudo dnf install coprctl</pre><button class="copy">Copy</button></div>
+<h3>Anywhere with Go</h3><div class="cmdbox"><pre>go install github.com/abn/coprctl/cmd/coprctl@latest</pre><button class="copy">Copy</button></div></div>
+</div></section>
+</main>
+<footer><div class="in"><span>coprctl is a separate project from Copr and copr-cli.</span><a href="/wiki/changelog.html">Changelog</a><a href="/wiki/">Docs</a><a href="https://github.com/abn/coprctl">Source</a></div></footer>
 
 <div class="search-backdrop" id="searchBackdrop" aria-hidden="true">
   <div class="search-modal" role="dialog" aria-modal="true" aria-label="Search documentation">
@@ -413,104 +225,26 @@ footer a:hover{color:var(--copper)}
   </div>
 </div>
 <script src="/wiki/search.js" defer></script>
-
 <script>
-(function(){
-  // Collapse the sections dropdown after following an anchor.
-  document.querySelectorAll(".nav-drop a").forEach(function(a){
-    a.addEventListener("click", function(){
-      var d = a.closest("details");
-      if (d) d.removeAttribute("open");
-    });
-  });
-  // Install tab switching.
-  var tabBtns = document.querySelectorAll(".install-tabs button");
-  var panes = document.querySelectorAll(".install-pane");
-  var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  function showTab(name, focus){
-    tabBtns.forEach(function(b){
-      var on = b.getAttribute("data-tab") === name;
-      b.classList.toggle("active", on);
-      b.setAttribute("aria-selected", on ? "true" : "false");
-      b.tabIndex = on ? 0 : -1;
-      if (on && focus) b.focus();
-    });
-    panes.forEach(function(p){
-      var on = p.getAttribute("data-pane") === name;
-      p.classList.toggle("active", on);
-      if (on) p.removeAttribute("hidden"); else p.setAttribute("hidden", "");
-    });
-  }
-  // Pin every pane to the height of the tallest so switching never resizes.
-  var tallest = 0;
-  panes.forEach(function(p){ p.style.display = "block"; tallest = Math.max(tallest, p.offsetHeight); p.style.display = ""; });
-  if (tallest > 0) {
-    panes.forEach(function(p){ p.style.minHeight = tallest + "px"; });
-  }
-  tabBtns.forEach(function(b, i){
-    b.addEventListener("click", function(){ showTab(b.getAttribute("data-tab")); });
-    b.addEventListener("keydown", function(e){
-      var j = null;
-      if (e.key === "ArrowRight") j = (i + 1) % tabBtns.length;
-      else if (e.key === "ArrowLeft") j = (i - 1 + tabBtns.length) % tabBtns.length;
-      else if (e.key === "Home") j = 0;
-      else if (e.key === "End") j = tabBtns.length - 1;
-      if (j !== null) { e.preventDefault(); showTab(tabBtns[j].getAttribute("data-tab"), true); }
-    });
-  });
-
-  var el=document.getElementById("term");
-  var lines=[
-    {cmd:"git clone https://github.com/abn/hello-rpm",out:"cloned hello-rpm",ok:true},
-    {cmd:"coprctl project create abn/hello-rpm --chroot fedora-rawhide-x86_64",out:"created project abn/hello-rpm",ok:true},
-    {cmd:"coprctl build submit abn/hello-rpm --from ./hello-rpm --watch",out:"build #48211 succeeded · 1 chroot",ok:true},
-    {cmd:"coprctl integration github enable abn/hello-rpm --repo abn/hello-rpm",out:"webhook active · rebuilds on tag",ok:true}
-  ];
-  function span(cls,txt){ var s=document.createElement("span"); s.className=cls; s.textContent=txt; return s; }
-  function line(){ var l=document.createElement("span"); l.className="ln"; return l; }
-  function promptLine(){ var l=line(); l.appendChild(span("prompt","$ ")); return l; }
-  function cmdLine(i){ var l=promptLine(); l.appendChild(span("cmd",lines[i].cmd)); return l; }
-  function outLine(i){ var l=line(); l.appendChild(span("out"+(lines[i].ok?" ok":""), (lines[i].ok?"✓ ":"  ")+lines[i].out)); return l; }
-  var li=0, ci=0, state="typing", wait=0;
-  var active=null;
-  function startTyping(){
-    active=promptLine();
-    el.appendChild(active);
-    active.appendChild(span("cursor",""));
-  }
-  function setChars(){
-    // replace the current cmd text
-    while(active.childNodes.length>1) active.removeChild(active.lastChild);
-    active.appendChild(span("cmd",lines[li].cmd.slice(0,ci)));
-    active.appendChild(span("cursor",""));
-  }
-  function commit(){
-    if(active){ el.removeChild(active); active=null; }
-    el.appendChild(cmdLine(li));
-  }
-  startTyping();
-  if (reducedMotion) {
-    // Render the whole demo at once: no typing, no motion.
-    while (li < lines.length) { commit(); el.appendChild(outLine(li)); li++; }
-    return;
-  }
-  var timer=setInterval(function(){
-    if(state==="typing"){
-      ci++;
-      setChars();
-      if(ci>=lines[li].cmd.length){ state="run"; wait=0; }
-    } else if(state==="run"){
-      wait++;
-      if(wait>14){
-        commit();
-        el.appendChild(outLine(li));
-        li++; ci=0;
-        if(li>=lines.length){ clearInterval(timer); return; }
-        state="typing"; startTyping();
-      }
-    }
-  },30);
-})();
+{
+const $=i=>document.getElementById(i);
+const C=['fedora-43 x86_64','fedora-44 x86_64','fedora-45 x86_64','rawhide x86_64'];
+const S=[
+['Set up','Reads your spec, writes copr.yaml and creates the project.','$ coprctl init --owner you --name hello \\\n    --chroot fedora-43-x86_64 --chroot fedora-44-x86_64 \\\n    --chroot fedora-45-x86_64 --chroot fedora-rawhide-x86_64\n\n<em># only looking? this changes nothing</em>\n$ coprctl detect ./rpm',i=>['','enabled']],
+['Test','Build in a container on your machine before you queue anything.','$ coprctl try ./rpm --chroot fedora-rawhide-x86_64\n\n<em># prefer mock?</em>\n$ coprctl try ./rpm --runtime mock',i=>i==3?['ok pick','✓ local']:['','enabled']],
+['Build','Send it to Copr and watch, or let a git tag do it.','$ coprctl build submit you/hello --from ./rpm --watch\n\n<em># from now on, build on every tag</em>\n$ coprctl integration github enable you/hello \\\n    --repo you/hello',i=>i<2?['ok','✓ passed']:['queue','building']],
+['Fix','See why it failed, then retry only those chroots.','$ coprctl log failures BUILD_ID\n\n<em># once fixed</em>\n$ coprctl build rebuild you/hello/hello \\\n    --only-failed BUILD_ID',i=>i==2?['','✕ failed']:['ok','✓ passed']],
+['Keep up','Retire old releases, catch drift, renew your token.','$ coprctl diff -f copr.yaml\n$ coprctl apply -f copr.yaml --prune --yes\n\n<em># tokens expire</em>\n$ coprctl auth status\n$ coprctl auth rotate',i=>i==0?['off','retired']:['ok','✓ passed']]];
+const T=[...$('tabs').children];
+const show=n=>{
+ T.forEach((b,i)=>{b.setAttribute('aria-selected',String(i===n));b.tabIndex=i===n?0:-1});
+ $('panel').setAttribute('aria-labelledby','t'+n);
+ $('plates').innerHTML=C.map((c,i)=>{const [d,m]=c.split(' '),[k,t]=S[n][3](i);
+  return `<li class="${k}"><b>${d}</b>${m}<i>${t}</i></li>`}).join('');
+ $('say').textContent=S[n][1];$('out').innerHTML=S[n][2]};
+T.forEach((b,i)=>{b.onclick=()=>show(i);b.onkeydown=e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(d){e.preventDefault();const j=(i+d+5)%5;show(j);T[j].focus()}}});
+document.querySelectorAll('.copy').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.previousElementSibling.textContent);b.textContent='Copied'}catch{b.textContent='Select it'}setTimeout(()=>b.textContent='Copy',1600)});
+}
 </script>
 </body>
 </html>

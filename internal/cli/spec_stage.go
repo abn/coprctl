@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,7 +15,7 @@ import (
 // temp dir with the annotation stripped, so release-tooling markers such as
 // `# x-release-please-version` never reach rpmbuild while the on-disk spec is
 // left untouched. The caller must remove the returned dir when non-empty.
-func prepareSpecDir(spec string) (string, error) {
+func prepareSpecDir(spec string, warn io.Writer) (string, error) {
 	data, err := os.ReadFile(spec)
 	if err != nil {
 		return "", err
@@ -30,6 +32,11 @@ func prepareSpecDir(spec string) (string, error) {
 	}
 
 	src := filepath.Dir(spec)
+	root, err := os.OpenRoot(src)
+	if err != nil {
+		return "", err
+	}
+	defer root.Close()
 	stage, err := os.MkdirTemp("", "coprctl-srpm-*")
 	if err != nil {
 		return "", err
@@ -44,7 +51,7 @@ func prepareSpecDir(spec string) (string, error) {
 		if strings.HasSuffix(e.Name(), ".spec") {
 			continue
 		}
-		if err := copyTree(filepath.Join(src, e.Name()), filepath.Join(stage, e.Name())); err != nil {
+		if err := copyTree(root, e.Name(), filepath.Join(stage, e.Name()), warn); err != nil {
 			os.RemoveAll(stage)
 			return "", err
 		}
@@ -64,32 +71,37 @@ func prepareSpecDir(spec string) (string, error) {
 	return stage, nil
 }
 
-// copyTree copies a file or directory recursively.
-func copyTree(src, dst string) error {
-	info, err := os.Stat(src)
+// copyTree copies a file or directory of root recursively. Symlinks leading out
+// of root are left out, so host files cannot end up in an uploaded SRPM.
+func copyTree(root *os.Root, name, dst string, warn io.Writer) error {
+	info, err := root.Stat(name)
 	if err != nil {
+		if link, lerr := root.Lstat(name); lerr == nil && link.Mode()&fs.ModeSymlink != 0 {
+			fmt.Fprintf(warn, "warning: skipping symlink %s: its target is missing or outside the spec directory\n", name)
+			return nil
+		}
 		return err
 	}
 	if info.IsDir() {
 		if err := os.MkdirAll(dst, info.Mode().Perm()); err != nil {
 			return err
 		}
-		entries, err := os.ReadDir(src)
+		entries, err := fs.ReadDir(root.FS(), filepath.ToSlash(name))
 		if err != nil {
 			return err
 		}
 		for _, e := range entries {
-			if err := copyTree(filepath.Join(src, e.Name()), filepath.Join(dst, e.Name())); err != nil {
+			if err := copyTree(root, filepath.Join(name, e.Name()), filepath.Join(dst, e.Name()), warn); err != nil {
 				return err
 			}
 		}
 		return nil
 	}
-	return copyFile(src, dst, info.Mode().Perm())
+	return copyFile(root, name, dst, info.Mode().Perm())
 }
 
-func copyFile(src, dst string, perm os.FileMode) error {
-	in, err := os.Open(src)
+func copyFile(root *os.Root, name, dst string, perm os.FileMode) error {
+	in, err := root.Open(name)
 	if err != nil {
 		return err
 	}

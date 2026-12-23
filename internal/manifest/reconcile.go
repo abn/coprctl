@@ -17,8 +17,8 @@ type Exporter struct {
 // LiveState is the live snapshot of a project used for diff and export. It
 // carries the readable and reconcilable settings only: create-only fields
 // (persistent, storage) and add+edit/write-only fields (multilib, fedoraReview,
-// deleteAfterDays, runtimeDependencies, package settings) are excluded because
-// apply cannot converge them on an existing project.
+// deleteAfterDays, package settings) are excluded because apply cannot converge
+// them on an existing project.
 type LiveState struct {
 	Description                string
 	Instructions               string
@@ -35,9 +35,11 @@ type LiveState struct {
 	FollowFedoraBranching      bool
 	RepoPriority               int
 	UnlistedOnHomepage         bool
-	Chroots                    []string
-	Packages                   []copr.Package
-	Permissions                Permissions
+	// RuntimeDependencies is nil when the instance does not report the field.
+	RuntimeDependencies []string
+	Chroots             []string
+	Packages            []copr.Package
+	Permissions         Permissions
 }
 
 // FetchLiveState pulls the current state of a project.
@@ -54,6 +56,8 @@ func (e *Exporter) FetchLiveState(ctx context.Context, owner, project string) (*
 	if err != nil {
 		return nil, err
 	}
+	// The API returns runtime dependencies in no particular order.
+	sort.Strings(p.RuntimeDependencies)
 	return &LiveState{
 		Description:                p.Description,
 		Instructions:               p.Instructions,
@@ -70,6 +74,7 @@ func (e *Exporter) FetchLiveState(ctx context.Context, owner, project string) (*
 		FollowFedoraBranching:      p.FollowFedoraBranching,
 		RepoPriority:               p.RepoPriority,
 		UnlistedOnHomepage:         p.UnlistedOnHomepage,
+		RuntimeDependencies:        p.RuntimeDependencies,
 		Chroots:                    sortedKeys(p.ChrootRepos),
 		Packages:                   pkgs,
 		Permissions:                permissionsFromLive(perms),
@@ -148,6 +153,7 @@ func ExportFromLive(ctx context.Context, c *copr.Client, owner, project string) 
 				FollowFedoraBranching:      live.FollowFedoraBranching,
 				RepoPriority:               live.RepoPriority,
 				UnlistedOnHomepage:         live.UnlistedOnHomepage,
+				RuntimeDependencies:        live.RuntimeDependencies,
 			},
 			Chroots:     Chroots{Enabled: live.Chroots},
 			Permissions: live.Permissions,
@@ -253,6 +259,9 @@ func (m *Manifest) DiffAgainst(ctx context.Context, c *copr.Client) ([]Diff, err
 	}
 	if len(s.PackitForgeProjectsAllowed) > 0 {
 		diffStrings("spec.settings.packitForgeProjectsAllowed", s.PackitForgeProjectsAllowed, live.PackitForgeProjectsAllowed, &diffs)
+	}
+	if len(s.RuntimeDependencies) > 0 && live.RuntimeDependencies != nil {
+		diffStrings("spec.settings.runtimeDependencies", s.RuntimeDependencies, live.RuntimeDependencies, &diffs)
 	}
 	// Chroot set drift.
 	manifestChroots := map[string]bool{}

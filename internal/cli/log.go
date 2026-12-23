@@ -63,9 +63,10 @@ func newLogFailuresCmd(app *App, out *outFlags) *cobra.Command {
 					}
 					fmt.Fprintln(cmd.OutOrStdout())
 				}
-				return nil
+			} else if err := renderResult(cmd, out, failures); err != nil {
+				return err
 			}
-			return renderResult(cmd, out, failures)
+			return logstream.UnreadableLogs(id, failures)
 		},
 	}
 	return cmd

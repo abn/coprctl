@@ -49,6 +49,14 @@ func runGroup(cmd *cobra.Command, args []string) error {
 		return cmd.Help()
 	}
 	err := cerr.Usage(fmt.Sprintf("unknown command %q for %q", args[0], cmd.CommandPath()))
+	// 'build' is a command group here and a verb in copr-cli.
+	if _, ok := migrationTable[cmd.Name()]; ok && strings.Contains(args[0], "/") {
+		argv, merr := migrateArgv(append([]string{cmd.Name()}, args...))
+		if merr != nil {
+			return merr
+		}
+		return err.WithHint("run '" + commandLine(argv) + "'")
+	}
 	if cmd.SuggestionsMinimumDistance <= 0 {
 		cmd.SuggestionsMinimumDistance = 2
 	}

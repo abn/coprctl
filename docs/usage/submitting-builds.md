@@ -103,9 +103,8 @@ coprctl build submit OWNER/PROJECT --source upload --upload ./foo-1.0-1.src.rpm 
 ```
 
 `coprctl compat copr-cli -- build OWNER/PROJECT file.src.rpm` prints the
-equivalent submit (add `--watch` if wanted). The translation expects the
-project reference first; a second `.src.rpm` is rejected (submit each
-separately), and a prebuilt `.rpm` is not an upload at all: publish it with
+equivalent submit (add `--watch` if wanted). A second `.src.rpm` is rejected
+(submit each separately), and a prebuilt `.rpm` is not an upload at all: publish it with
 `--source rpm-upload --rpm` and `--chroot` instead.
 
 Prefer a tag-only webhook over uploads for release automation: the webhook

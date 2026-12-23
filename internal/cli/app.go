@@ -210,6 +210,7 @@ func Root(app *App) *cobra.Command {
 		newRpmCmd(app),
 		newVersionCmd(),
 	)
+	addCoprCliVerbs(app, root)
 	finishTree(root)
 	return root
 }

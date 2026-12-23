@@ -11,6 +11,7 @@ or implementation milestones; repository changes belong in the commit history.
 * **Update**: The debugging guide covers builds whose logs Copr already pruned.
 * **Update**: The agent contract and the CLI grammar describe what `--fields`
   selects.
+* **Update**: The CLI grammar covers how `copr-cli` verbs are handled.
 * **Update**: The agent contract says how MCP tiers are assigned and enforced,
   how tools take arguments, and how a failed command is returned.
 * **Update**: ADR 0008 and the quick start no longer say that a chroot past its

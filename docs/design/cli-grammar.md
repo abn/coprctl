@@ -15,6 +15,12 @@ The full, up-to-date command tree is generated from the command registry and
 lives in [the command reference](../reference/commands.md). This page covers
 the grammar, the global flags, and the output model.
 
+## References
+
+Every argument that takes a reference also takes the URL of the matching Copr
+web page: a build, a package, or any page of a project. The URL has to be on
+the instance of the active profile.
+
 ## Habits from copr-cli
 
 A `copr-cli` verb works in place of a resource. `coprctl list-builds

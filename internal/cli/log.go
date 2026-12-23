@@ -42,7 +42,7 @@ func newLogFailuresCmd(app *App, out *outFlags) *cobra.Command {
 		Short: "Extract the failing region from each failed chroot of a build",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			id, err := parseBuildID(args)
+			id, err := parseBuildID(app, args)
 			if err != nil {
 				return err
 			}
@@ -171,7 +171,7 @@ func newLogTailCmd(app *App, out *outFlags) *cobra.Command {
 			// Build the tailer targets from the given references.
 			var targets []logstream.Target
 			for _, a := range args {
-				r, err := parseReference(a, nil)
+				r, err := parseReference(app, a, nil)
 				if err != nil {
 					return err
 				}
@@ -260,7 +260,7 @@ func newLogDetectiveCmd(app *App, out *outFlags) *cobra.Command {
 		Short: "Ask log-detective.com to explain a failing build log",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			r, err := parseBuildChrootRef(args)
+			r, err := parseBuildChrootRef(app, args)
 			if err != nil {
 				return err
 			}

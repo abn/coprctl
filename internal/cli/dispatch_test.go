@@ -171,3 +171,34 @@ func TestMigrationTargetsExist(t *testing.T) {
 		}
 	}
 }
+
+func TestURLReferences(t *testing.T) {
+	const coprs = "https://copr.fedorainfracloud.org/coprs"
+	checkReads(t, []readCase{
+		{"build get " + coprs + "/build/7/", "/build/7", 0},
+		{"build get " + coprs + "/g/grp/p/build/7", "/build/7", 0},
+		{"status " + coprs + "/build/8", "/build/8", cerr.ExitBuildFailed},
+		{"build list " + coprs + "/o/p/builds/", "/build/list o p", 0},
+		{"build list " + coprs + "/g/grp/p/", "/build/list @grp p", 0},
+		{"package get " + coprs + "/o/p/package/x/", "/package/list o p", 0},
+		{"list-builds " + coprs + "/o/p/", "/build/list o p", 0},
+		{"get-package " + coprs + "/o/p/ --name x", "/package/list o p", 0},
+	})
+	checkUsageErrors(t, []usageCase{
+		{"build get https://copr.example.org/coprs/build/7/", "copr.example.org"},
+		{"build get " + coprs + "/", "does not name"},
+	})
+}
+
+// Only references are resolved. An argument that is a URL in its own right must
+// reach the command as it is.
+func TestURLArgumentsAreKept(t *testing.T) {
+	out, _, err := runRoot(t, "http://127.0.0.1:0", "compat", "copr-cli", "modify", "o/p",
+		"--description", "https://copr.fedorainfracloud.org/coprs/o/p/")
+	if err != nil || !strings.Contains(out, "--description https://copr.fedorainfracloud.org/coprs/o/p/") {
+		t.Errorf("err = %v, output: %s", err, out)
+	}
+	if _, _, err := runRoot(t, "http://127.0.0.1:0", "config", "set", "url", "https://copr.example.org/coprs/"); err != nil {
+		t.Errorf("config set refused the URL of another instance: %v", err)
+	}
+}

@@ -54,11 +54,11 @@ func TestToolsCallExecutes(t *testing.T) {
 	srv := &Server{
 		In:  &in,
 		Out: &out,
-		Call: func(name string, args []string) (string, error) {
+		Call: func(name string, arguments map[string]any) ([]string, error) {
 			if name == "echo" {
-				return "hello world\n", nil
+				return []string{"hello world\n"}, nil
 			}
-			return "", fmt.Errorf("unknown")
+			return nil, fmt.Errorf("unknown")
 		},
 	}
 	_ = srv.Serve()
@@ -74,8 +74,8 @@ func TestCallError(t *testing.T) {
 	srv := &Server{
 		In:  &in,
 		Out: &out,
-		Call: func(name string, args []string) (string, error) {
-			return "", fmt.Errorf("failed to run")
+		Call: func(name string, arguments map[string]any) ([]string, error) {
+			return nil, fmt.Errorf("failed to run")
 		},
 	}
 	_ = srv.Serve()
@@ -94,5 +94,21 @@ func TestServePropagatesWriteError(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "broken pipe") {
 		t.Errorf("error = %v, want broken pipe", err)
+	}
+}
+
+func TestNotificationsGetNoResponse(t *testing.T) {
+	var out bytes.Buffer
+	srv := &Server{
+		In: strings.NewReader(`{"jsonrpc":"2.0","method":"notifications/initialized"}` + "\n" +
+			`{"jsonrpc":"2.0","method":"tools/call","params":{"name":"echo"}}` + "\n"),
+		Out: &out,
+		Call: func(string, map[string]any) ([]string, error) {
+			t.Error("ran a tool whose result nobody can receive")
+			return nil, nil
+		},
+	}
+	if err := srv.Serve(); err != nil || out.Len() > 0 {
+		t.Errorf("err = %v, output = %s", err, out.String())
 	}
 }

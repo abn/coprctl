@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -28,25 +29,39 @@ func (m *mcpRegistry) Tools() []mcp.Tool {
 		tools = append(tools, mcp.Tool{
 			Name:        l.toolName(),
 			Description: l.cmd.Short,
-			InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
+			InputSchema: mcpInputSchema(l),
 			Tier:        tier,
 		})
 	}
 	return tools
 }
 
-// Call runs the command behind a tool and returns its stdout. It runs the real
-// command so the MCP surface cannot drift from the CLI.
-func (m *mcpRegistry) Call(toolName string, args []string) (string, error) {
+// Call runs the command behind a tool and returns what it printed. Warnings are
+// a block of their own, so the output still parses. It runs the real command
+// line so the MCP surface cannot drift from the CLI.
+func (m *mcpRegistry) Call(toolName string, arguments map[string]any) ([]string, error) {
 	l, err := m.find(toolName)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	var out bytes.Buffer
-	l.cmd.SetOut(&out)
-	l.cmd.SetErr(&out)
-	err = l.cmd.RunE(l.cmd, args)
-	return out.String(), err
+	argv, err := mcpArgv(l, arguments)
+	if err != nil {
+		return nil, err
+	}
+	var out, warnings bytes.Buffer
+	root := l.cmd.Root()
+	root.SetIn(strings.NewReader(""))
+	root.SetOut(&out)
+	root.SetErr(&warnings)
+	root.SetArgs(argv)
+	err = root.Execute()
+	var blocks []string
+	for _, b := range []*bytes.Buffer{&out, &warnings} {
+		if b.Len() > 0 {
+			blocks = append(blocks, b.String())
+		}
+	}
+	return blocks, err
 }
 
 // find resolves a tool name to its command. A client can call a tool that was

@@ -4,9 +4,13 @@ package mcp
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+
+	"github.com/abn/coprctl/internal/cerr"
 )
 
 // Tool is an MCP tool definition.
@@ -27,8 +31,9 @@ type Server struct {
 	In  io.Reader
 	Out io.Writer
 	Reg Registry
-	// Call executes a tool by name with string args, returning stdout.
-	Call func(name string, args []string) (string, error)
+	// Call executes a tool by name and returns its output as separate blocks,
+	// which may be set alongside an error. Numbers in arguments are json.Number.
+	Call func(name string, arguments map[string]any) ([]string, error)
 }
 
 // Serve runs the server until EOF on stdin.
@@ -79,7 +84,9 @@ func (s *Server) respondError(id json.RawMessage, code int, msg string) error {
 }
 
 func (s *Server) handle(req request) error {
-	isNotification := len(req.ID) == 0 || string(req.ID) == "null"
+	if len(req.ID) == 0 || string(req.ID) == "null" {
+		return nil // never respond to a notification
+	}
 	switch req.Method {
 	case "initialize":
 		return s.respond(req.ID, map[string]any{
@@ -87,9 +94,6 @@ func (s *Server) handle(req request) error {
 			"capabilities":    map[string]any{"tools": map[string]any{}},
 			"serverInfo":      map[string]any{"name": "coprctl", "version": "0.1.0"},
 		})
-	case "notifications/initialized":
-		// No response expected; nothing to do.
-		return nil
 	case "tools/list":
 		if s.Reg == nil {
 			return s.respond(req.ID, map[string]any{"tools": []Tool{}})
@@ -98,9 +102,6 @@ func (s *Server) handle(req request) error {
 	case "tools/call":
 		return s.handleCall(req)
 	default:
-		if isNotification {
-			return nil // never respond to a notification
-		}
 		return s.respondError(req.ID, -32601, fmt.Sprintf("method not found: %s", req.Method))
 	}
 }
@@ -110,7 +111,9 @@ func (s *Server) handleCall(req request) error {
 		Name      string         `json:"name"`
 		Arguments map[string]any `json:"arguments"`
 	}
-	if err := json.Unmarshal(req.Params, &params); err != nil {
+	dec := json.NewDecoder(bytes.NewReader(req.Params))
+	dec.UseNumber()
+	if err := dec.Decode(&params); err != nil {
 		return s.respondError(req.ID, -32602, "invalid arguments")
 	}
 	if params.Name == "" {
@@ -119,22 +122,33 @@ func (s *Server) handleCall(req request) error {
 	if s.Call == nil {
 		return s.respondError(req.ID, -32602, fmt.Sprintf("tool %q not executable in this mode", params.Name))
 	}
-	// Convert arguments (a map) to positional string args in stable order.
-	args := mapArgsToStrings(params.Arguments)
-	out, err := s.Call(params.Name, args)
-	if err != nil {
-		return s.respondError(req.ID, -32000, fmt.Sprintf("%s: %v", params.Name, err))
+	out, err := s.Call(params.Name, params.Arguments)
+	content := []textContent{}
+	for _, text := range out {
+		content = append(content, textContent{"text", text})
 	}
-	return s.respond(req.ID, map[string]any{
-		"content": []map[string]string{{"type": "text", "text": out}},
-	})
+	if err == nil {
+		return s.respond(req.ID, map[string]any{"content": content})
+	}
+	// A failed command is a tool result, not a protocol error, so the model
+	// sees what it printed as well as why it failed.
+	content = append(content, textContent{"text", errorText(err)})
+	return s.respond(req.ID, map[string]any{"content": content, "isError": true})
 }
 
-func mapArgsToStrings(args map[string]any) []string {
-	// Simple deterministic conversion: key=value pairs.
-	out := make([]string, 0, len(args))
-	for k, v := range args {
-		out = append(out, fmt.Sprintf("--%s=%v", k, v))
+type textContent struct {
+	Type string `json:"type"`
+	Text string `json:"text"`
+}
+
+// errorText renders a structured error as its JSON object, like the CLI does,
+// and any other error as its message.
+func errorText(err error) string {
+	var ce *cerr.Error
+	if errors.As(err, &ce) {
+		if data, jerr := json.Marshal(ce); jerr == nil {
+			return string(data)
+		}
 	}
-	return out
+	return err.Error()
 }

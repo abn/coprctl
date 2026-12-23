@@ -17,3 +17,12 @@ updates:
       dependencies:
         patterns:
           - "*"
+
+  - package-ecosystem: "gomod"
+    directory: "/site"
+    schedule:
+      interval: "monthly"
+    groups:
+      site-dependencies:
+        patterns:
+          - "*"

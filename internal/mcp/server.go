@@ -1,6 +1,5 @@
 // Package mcp implements the optional stdio MCP server exposing the command
-// surface as tiered tools. Read-only by default; write and destructive tiers
-// are opt-in via flags.
+// surface as tools. The registry decides which tools a server offers.
 package mcp
 
 import (
@@ -20,15 +19,14 @@ type Tool struct {
 
 // Registry provides the tool list for the server.
 type Registry interface {
-	Tools(tier string) []Tool
+	Tools() []Tool
 }
 
 // Server is a minimal stdio JSON-RPC MCP server.
 type Server struct {
-	In   io.Reader
-	Out  io.Writer
-	Reg  Registry
-	Tier string
+	In  io.Reader
+	Out io.Writer
+	Reg Registry
 	// Call executes a tool by name with string args, returning stdout.
 	Call func(name string, args []string) (string, error)
 }
@@ -96,7 +94,7 @@ func (s *Server) handle(req request) error {
 		if s.Reg == nil {
 			return s.respond(req.ID, map[string]any{"tools": []Tool{}})
 		}
-		return s.respond(req.ID, map[string]any{"tools": s.Reg.Tools(s.Tier)})
+		return s.respond(req.ID, map[string]any{"tools": s.Reg.Tools()})
 	case "tools/call":
 		return s.handleCall(req)
 	default:

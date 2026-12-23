@@ -81,7 +81,10 @@ Event kinds include `build.state`, `chroot.state`, `log.line`,
   markdown. Generated from the command registry, so it is always accurate.
 - **`coprctl mcp serve`** exposes the same surface as MCP tools over stdio,
   tiered into read (default), write (`--allow-write`), and destructive
-  (`--allow-destructive`).
+  (`--allow-destructive`, which includes write). A command that is not known to
+  be read-only counts as write, and the server refuses a call above its tier.
+  Commands that need a terminal or handle local credentials, such as
+  `auth login`, are not offered.
 - **`coprctl skill print` / `install`** ship agent skills. The `coprctl` skill
   is generated from the registry; `coprctl-debug` adds the debugging workflow.
   `skill install` writes each skill to a `SKILL.md` under a skills root. With

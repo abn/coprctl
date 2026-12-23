@@ -168,6 +168,11 @@ func ExportFromLive(ctx context.Context, c *copr.Client, owner, project string) 
 			src.Subdirectory = p.SourceDict.String("subdirectory")
 			src.Spec = p.SourceDict.String("spec")
 		case copr.SourceDistGit:
+			// Copr always stores a clone_url, usually one it generated.
+			// forked_from is only stored for forks, where the URL matters.
+			if p.SourceDict.String("forked_from") != "" {
+				src.CloneURL = p.SourceDict.String("clone_url")
+			}
 			src.Committish = p.SourceDict.String("committish")
 		}
 		pkg := Package{Name: p.Name, Source: src}

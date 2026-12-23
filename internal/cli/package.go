@@ -48,7 +48,7 @@ func (s *sourceFlags) bind(cmd *cobra.Command) {
 	f := cmd.Flags()
 	f.StringVar(&s.sourceType, "source", "", "source type: scm, distgit, pypi, rubygems, custom, url, upload, rpm-upload (build submit only)")
 
-	f.StringVar(&s.cloneURL, "clone-url", "", "scm: clone URL")
+	f.StringVar(&s.cloneURL, "clone-url", "", "scm: clone URL; distgit: clone from this URL instead, e.g. a fork")
 	f.StringVar(&s.commit, "commit", "", "scm/distgit: commit or branch ref")
 	f.StringVar(&s.subdir, "subdir", "", "scm: subdirectory containing the spec")
 	f.StringVar(&s.spec, "spec", "", "scm: spec file path")
@@ -95,6 +95,7 @@ func (s *sourceFlags) sourceMap() (copr.SourceType, map[string]any, error) {
 			return "", nil, fmt.Errorf("--name is required for distgit source")
 		}
 		m["package_name"] = s.name
+		setSS(m, "clone_url", s.cloneURL)
 		setSS(m, "distgit", s.distgit)
 		setSS(m, "namespace", s.namespace)
 		setSS(m, "committish", s.commit)

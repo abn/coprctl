@@ -152,6 +152,9 @@ func defaultSecretKey(baseURL string) string {
 	return "copr/" + inst + "/token"
 }
 
+// maskedValue replaces a secret in output.
+const maskedValue = "****"
+
 func newConfigShowCmd(app *App, out *outFlags) *cobra.Command {
 	var reveal bool
 	cmd := &cobra.Command{
@@ -169,12 +172,17 @@ func newConfigShowCmd(app *App, out *outFlags) *cobra.Command {
 			if envSrc.Active() {
 				src = config.FromEnv
 			}
+			// The login is half of the credential, so it is as secret as the token.
+			login := prof.Login
+			if login != "" && !reveal {
+				login = maskedValue
+			}
 			res := map[string]any{
 				"profile":       profileName(app),
 				"url":           prof.BaseURL(),
 				"instance":      config.DetectInstance(prof.BaseURL()),
 				"username":      prof.Username,
-				"login":         prof.Login,
+				"login":         login,
 				"token_present": prof.HasTokenSource(),
 				"token_expiry":  prof.TokenExpiry,
 				"config_file":   app.cfgPath,
@@ -186,12 +194,7 @@ func newConfigShowCmd(app *App, out *outFlags) *cobra.Command {
 			}
 			return renderHumanOr(cmd, out, res, func() *render.Table {
 				t := render.NewTable("KEY", "VALUE", "SOURCE")
-				addRow := func(k, v string) {
-					if !reveal && (k == "token" || k == "login") {
-						v = "****"
-					}
-					t.Add(k, v, src)
-				}
+				addRow := func(k, v string) { t.Add(k, v, src) }
 				addRow("profile", profileName(app))
 				if envSrc.Active() {
 					addRow("credentials from", strings.Join(envSrc.Names(), ", "))
@@ -199,11 +202,11 @@ func newConfigShowCmd(app *App, out *outFlags) *cobra.Command {
 				addRow("url", prof.BaseURL())
 				addRow("instance", config.DetectInstance(prof.BaseURL()))
 				addRow("username", prof.Username)
-				addRow("login", prof.Login)
+				addRow("login", login)
 				if reveal {
 					addRow("token", prof.Token)
 				} else {
-					addRow("token", "present")
+					addRow("token", maskedValue)
 				}
 				if prof.TokenExpiry != "" {
 					addRow("token_expiry", prof.TokenExpiry)

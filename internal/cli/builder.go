@@ -201,7 +201,7 @@ func (b mockBuilder) BuildSRPM(ctx context.Context, spec, chroot string, stdout 
 		return "", cerr.New("srpm_failed", cerr.ExitBuildFailed,
 			"mock --buildsrpm failed; is mock configured and is the user in the mock group?").Wrap(err)
 	}
-	return findSRPM(outDir)
+	return findSRPM(dir)
 }
 
 func (b mockBuilder) Preflight(ctx context.Context, spec, chroot string, stdout io.Writer) error {
@@ -210,7 +210,7 @@ func (b mockBuilder) Preflight(ctx context.Context, spec, chroot string, stdout 
 	}
 	dir := filepath.Dir(spec)
 	outDir := filepath.Join(dir, ".rpmbuild")
-	srpm, err := findSRPM(outDir)
+	srpm, err := findSRPM(dir)
 	if err != nil {
 		return err
 	}

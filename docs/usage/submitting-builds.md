@@ -64,6 +64,10 @@ container, native, or mock backend) and uploads it in one step:
 coprctl build submit OWNER/PROJECT --from ./rpm --watch
 ```
 
+Keep the sources inside the spec directory: the container backend cannot follow
+symlinks that lead out of it. The native and mock backends evaluate the spec on
+your machine with access to your files, so use them only with specs you trust.
+
 ## Publishing an already-built RPM
 
 `--source rpm-upload --rpm PATH` publishes a local, already-built RPM directly

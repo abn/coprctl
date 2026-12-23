@@ -9,6 +9,8 @@ or implementation milestones; repository changes belong in the commit history.
 * **Update**: ADR 0008 and the quick start no longer say that a chroot past its
   distribution EOL refuses builds: the catalog lists only chroots the instance
   still builds for.
+* **Update**: The submitting-builds guide says to keep `--from` sources inside
+  the spec directory, and which backends need a trusted spec.
 
 ## 2026-09-20
 

@@ -2,10 +2,12 @@ package cli
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	gort "runtime"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -271,26 +273,31 @@ func findSpec(dir string) (string, error) {
 // findSRPM locates the most recently produced source RPM under a directory.
 // The container SRPM_ONLY build writes into <workdir>/.rpmbuild/, and native
 // rpmbuild writes into <workdir>/.rpmbuild/SRPMS/, so both are searched.
+// The result may be uploaded, so symlinks and anything outside dir are ignored.
 func findSRPM(dir string) (string, error) {
-	candidates := []string{dir, filepath.Join(dir, ".rpmbuild"), filepath.Join(dir, ".rpmbuild", "SRPMS")}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return "", err
+	}
+	defer root.Close()
 	var best string
-	var bestMod int64
-	for _, d := range candidates {
-		entries, err := os.ReadDir(d)
+	var bestMod time.Time
+	for _, d := range []string{".", ".rpmbuild", ".rpmbuild/SRPMS"} {
+		entries, err := fs.ReadDir(root.FS(), d)
 		if err != nil {
 			continue
 		}
 		for _, e := range entries {
-			if e.IsDir() || !strings.HasSuffix(e.Name(), ".src.rpm") {
+			if !e.Type().IsRegular() || !strings.HasSuffix(e.Name(), ".src.rpm") {
 				continue
 			}
 			info, err := e.Info()
 			if err != nil {
 				continue
 			}
-			if info.ModTime().Unix() > bestMod {
-				bestMod = info.ModTime().Unix()
-				best = filepath.Join(d, e.Name())
+			if best == "" || info.ModTime().After(bestMod) {
+				bestMod = info.ModTime()
+				best = filepath.Join(dir, filepath.FromSlash(d), e.Name())
 			}
 		}
 	}

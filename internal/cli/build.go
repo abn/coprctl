@@ -470,7 +470,7 @@ func newBuildSubmitCmd(app *App, out *outFlags) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				buildDir, err := prepareSpecDir(spec)
+				buildDir, err := prepareSpecDir(spec, cmd.ErrOrStderr())
 				if err != nil {
 					return err
 				}
@@ -810,7 +810,7 @@ func newBuildSrpmCmd(app *App, out *outFlags) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			buildDir, err := prepareSpecDir(spec)
+			buildDir, err := prepareSpecDir(spec, cmd.ErrOrStderr())
 			if err != nil {
 				return err
 			}

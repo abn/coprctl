@@ -13,6 +13,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/abn/coprctl/internal/cerr"
 	"github.com/abn/coprctl/internal/events"
 	"github.com/abn/coprctl/internal/logdetective"
 	"github.com/abn/coprctl/internal/logstream"
@@ -170,7 +171,7 @@ func newLogTailCmd(app *App, out *outFlags) *cobra.Command {
 			// Build the tailer targets from the given references.
 			var targets []logstream.Target
 			for _, a := range args {
-				r, err := ref.Parse(a, nil)
+				r, err := parseReference(a, nil)
 				if err != nil {
 					return err
 				}
@@ -194,7 +195,7 @@ func newLogTailCmd(app *App, out *outFlags) *cobra.Command {
 						targets = append(targets, logstream.Target{BuildID: r.BuildID, Chroot: ch, URL: url})
 					}
 				default:
-					return fmt.Errorf("unsupported tail target %q (use a build id or build/chroot)", a)
+					return cerr.Usage(fmt.Sprintf("unsupported tail target %q (use a build id or build/chroot)", a))
 				}
 			}
 

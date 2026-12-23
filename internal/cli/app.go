@@ -210,5 +210,6 @@ func Root(app *App) *cobra.Command {
 		newRpmCmd(app),
 		newVersionCmd(),
 	)
+	finishTree(root)
 	return root
 }

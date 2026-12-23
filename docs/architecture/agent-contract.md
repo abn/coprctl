@@ -33,7 +33,7 @@ compatibility; `8`+ are new.
 |---|---|
 | 0 | Success |
 | 1 | Generic failure / bad request |
-| 2 | Usage error |
+| 2 | Usage error: unknown command or flag, wrong arguments |
 | 3 | No configuration found |
 | 4 | Build failed or was canceled; `status`/`monitor` unhealthy |
 | 5 | Transport or protocol error |

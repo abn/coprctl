@@ -854,11 +854,7 @@ func TestBuildSubmitRpmUpload(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	dir := t.TempDir()
-	rpm := filepath.Join(dir, "hello-1.0-1.fc42.x86_64.rpm")
-	if err := os.WriteFile(rpm, []byte("fake rpm"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	rpm := buildFixtureRPM(t)
 
 	app := NewApp()
 	app.client = copr.New(srv.URL, nil)
@@ -867,8 +863,7 @@ func TestBuildSubmitRpmUpload(t *testing.T) {
 	cmd.SetOut(&buf)
 	cmd.SetErr(io.Discard)
 	cmd.SetArgs([]string{"submit", "owner/proj", "--source", "rpm-upload", "--rpm", rpm,
-		"--chroot", "fedora-42-x86_64", "--sha256", "dae37be1717e714967b78e21ea9fdf00928a7652687d462f3ad631cde43d1a3d",
-		"--output", "json"})
+		"--chroot", "fedora-42-x86_64", "--output", "json"})
 	if err := cmd.Execute(); err != nil {
 		t.Fatalf("execute: %v", err)
 	}
@@ -878,9 +873,68 @@ func TestBuildSubmitRpmUpload(t *testing.T) {
 	if !strings.Contains(ct, "multipart/form-data") {
 		t.Errorf("Content-Type = %q, want multipart/form-data", ct)
 	}
-	if !strings.Contains(body, "name=pkgs") || !strings.Contains(body, "application/x-rpm") ||
-		!strings.Contains(body, "ownername") || !strings.Contains(body, "chroots") || !strings.Contains(body, "sha256") {
-		t.Errorf("multipart body missing expected fields: %.300s", body)
+	// The package identity comes from the RPM header.
+	for _, want := range []string{`name="tarball"; filename="coprctl.tar.gz"`, "1.0.0", "1.fc44", `name="chroots"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("multipart body is missing %q", want)
+		}
+	}
+}
+
+func TestRpmUploadIdentifiesTheSourcePackage(t *testing.T) {
+	rpm := buildFixtureRPM(t,
+		fTag{1003, 4, 1, fI32(2)},
+		fTag{1044, 6, 1, fStr("parent-3.0-4.fc44.src.rpm")})
+	in, err := rpmUploadFromFiles([]string{rpm}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if in.Name != "parent" || in.Version != "3.0" || in.Release != "4.fc44" {
+		t.Errorf("identity = %s-%s-%s, want the source package", in.Name, in.Version, in.Release)
+	}
+	if in.Epoch == nil || *in.Epoch != 2 {
+		t.Errorf("epoch = %v, want 2", in.Epoch)
+	}
+}
+
+func TestRpmUploadFromFiles(t *testing.T) {
+	rpm := buildFixtureRPM(t)
+	data, err := os.ReadFile(rpm)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := filepath.Join(t.TempDir(), "other.rpm")
+	if err := os.WriteFile(other, bytes.Replace(data, []byte("1.0.0"), []byte("2.0.0"), 1), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		name    string
+		paths   []string
+		digest  string
+		wantErr string
+	}{
+		{"single", []string{rpm}, "", ""},
+		{"digest with two RPMs", []string{rpm, rpm}, "00", "exactly one --rpm"},
+		{"different source packages", []string{rpm, other}, "", "submit each source package separately"},
+		{"source RPM", []string{"x-1-1.src.rpm"}, "", "is a source RPM"},
+		{"not an RPM name", []string{"x.zip"}, "", ".rpm file name"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			in, err := rpmUploadFromFiles(tc.paths, tc.digest)
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("error = %v, want %q", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if in.Name != "coprctl" || in.Version != "1.0.0" || in.Release != "1.fc44" {
+				t.Errorf("identity = %s-%s-%s", in.Name, in.Version, in.Release)
+			}
+		})
 	}
 }
 
@@ -948,11 +1002,7 @@ func TestRpmUploadDisabledInstance(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	dir := t.TempDir()
-	rpm := filepath.Join(dir, "x.rpm")
-	if err := os.WriteFile(rpm, []byte("fake rpm"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	rpm := buildFixtureRPM(t)
 
 	app := NewApp()
 	app.client = copr.New(srv.URL, nil)
@@ -984,15 +1034,11 @@ func TestRpmUploadDisabledInstance(t *testing.T) {
 func TestRpmUploadOtherBadRequestPassesThrough(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]any{"error": "SHA256 mismatch"})
+		json.NewEncoder(w).Encode(map[string]any{"error": "Bad request parameters: chroots"})
 	}))
 	defer srv.Close()
 
-	dir := t.TempDir()
-	rpm := filepath.Join(dir, "x.rpm")
-	if err := os.WriteFile(rpm, []byte("fake rpm"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	rpm := buildFixtureRPM(t)
 
 	app := NewApp()
 	app.client = copr.New(srv.URL, nil)
@@ -1001,7 +1047,7 @@ func TestRpmUploadOtherBadRequestPassesThrough(t *testing.T) {
 	cmd.SetOut(&buf)
 	cmd.SetErr(io.Discard)
 	cmd.SetArgs([]string{"submit", "owner/proj", "--source", "rpm-upload", "--rpm", rpm,
-		"--chroot", "fedora-42-x86_64", "--sha256", "00", "--output", "json"})
+		"--chroot", "fedora-42-x86_64", "--output", "json"})
 	err := cmd.Execute()
 	if err == nil {
 		t.Fatal("expected a bad_request error")
@@ -1013,7 +1059,7 @@ func TestRpmUploadOtherBadRequestPassesThrough(t *testing.T) {
 	if ce.Code != "bad_request" {
 		t.Errorf("code = %q, want bad_request", ce.Code)
 	}
-	if !strings.Contains(ce.Hint, "SHA256 mismatch") {
-		t.Errorf("hint = %q, want the server SHA256 mismatch message", ce.Hint)
+	if !strings.Contains(ce.Hint, "Bad request parameters: chroots") {
+		t.Errorf("hint = %q, want the server message", ce.Hint)
 	}
 }

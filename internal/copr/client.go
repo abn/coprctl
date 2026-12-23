@@ -115,6 +115,22 @@ func (c *Client) requestURL(ctx context.Context, method, fullURL string, body io
 	return c.exec(req)
 }
 
+// transferTimeout bounds uploads and downloads, whose duration depends on the
+// file size and the link rather than on the server.
+const transferTimeout = time.Hour
+
+// forTransfer returns a copy of the client with the timeout raised for moving
+// large files.
+func (c *Client) forTransfer() *Client {
+	hc := *c.HTTP
+	if hc.Timeout > 0 && hc.Timeout < transferTimeout {
+		hc.Timeout = transferTimeout
+	}
+	t := *c
+	t.HTTP = &hc
+	return &t
+}
+
 // exec runs a prepared request, applying UA and auth.
 func (c *Client) exec(req *http.Request) (*http.Response, error) {
 	req.Header.Set("User-Agent", c.ua)

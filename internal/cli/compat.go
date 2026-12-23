@@ -97,6 +97,8 @@ func migrateUpload(rest []string) (translated string, fallback bool, err error) 
 				return "", false, fmt.Errorf("put the project reference first: coprctl build submit PROJECT --source upload --upload %s", a)
 			case strings.HasSuffix(a, ".rpm"):
 				return "", false, fmt.Errorf("put the project reference first, then publish the prebuilt binary with --source rpm-upload --rpm")
+			case strings.HasSuffix(a, ".tar.gz"):
+				return "", false, fmt.Errorf("put the project reference first, then pass the RPMs in %q with --source rpm-upload --rpm", a)
 			}
 		}
 		return "", true, nil
@@ -113,6 +115,8 @@ func migrateUpload(rest []string) (translated string, fallback bool, err error) 
 			srpm = a
 		case strings.HasSuffix(a, ".rpm"):
 			return "", false, fmt.Errorf("prebuilt %q is not a source RPM; publish it with --source rpm-upload --rpm and --chroot instead", a)
+		case strings.HasSuffix(a, ".tar.gz"):
+			return "", false, fmt.Errorf("coprctl packs the upload tarball itself; pass the RPMs in %q with --source rpm-upload --rpm and --chroot instead", a)
 		default:
 			middle = append(middle, a)
 		}

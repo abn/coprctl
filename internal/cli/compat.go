@@ -133,6 +133,7 @@ func newCompatCmd(app *App) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "compat copr-cli -- <args>",
 		Short: "Translate a copr-cli invocation to coprctl",
+		Args:  cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 {
 				return fmt.Errorf("usage: coprctl compat copr-cli -- <copr-cli args>")

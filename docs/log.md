@@ -21,6 +21,8 @@ or implementation milestones; repository changes belong in the commit history.
   RPM headers, and the local `--sha256` check.
 * **Update**: The manifest guide covers `cloneUrl` for building a DistGit source
   from a fork.
+* **Update**: The local builds guide explains how the two runs of a container
+  preflight hand over the SRPM and the repository files.
 
 ## 2026-09-20
 

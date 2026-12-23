@@ -256,9 +256,11 @@ func submitInvocationFromSource(sourceType string, dict map[string]any) string {
 	case "rubygems":
 		flag("gem", "gem_name")
 	case "custom":
-		flag("script", "script")
+		// The server stores the script body, while --script takes a file.
+		b.WriteString(" --script SCRIPT_FILE")
 		flag("script-chroot", "chroot")
 		flag("script-builddeps", "builddeps")
+		b.WriteString("\n# SCRIPT_FILE holds the stored script: see source_dict.script in --output json")
 	case "url":
 		flag("url", "url")
 	}

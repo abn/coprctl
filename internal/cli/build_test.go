@@ -600,8 +600,8 @@ func TestSubmitInvocationFromSource(t *testing.T) {
 		{
 			name:       "custom",
 			sourceType: "custom",
-			dict:       map[string]any{"script": "build.sh", "chroot": "fedora-42-x86_64"},
-			want:       "coprctl build submit REF --source custom --script build.sh --script-chroot fedora-42-x86_64",
+			dict:       map[string]any{"script": "#!/bin/sh\necho hi\n", "chroot": "fedora-42-x86_64"},
+			want:       "coprctl build submit REF --source custom --script SCRIPT_FILE --script-chroot fedora-42-x86_64\n# SCRIPT_FILE holds the stored script: see source_dict.script in --output json",
 		},
 		{
 			name:       "unknown type emits the type only",

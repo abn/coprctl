@@ -32,6 +32,9 @@ chroot:
 coprctl log failures BUILD_ID
 ```
 
+Copr prunes the results of old builds. When no failed chroot has a log left,
+the command exits 8, and only a rebuild gives you a new one.
+
 For a second opinion in plain language, ask the log-detective service:
 
 ```bash

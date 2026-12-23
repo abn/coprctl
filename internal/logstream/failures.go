@@ -8,6 +8,8 @@ import (
 	"io"
 	"net/http"
 	"strings"
+
+	"github.com/abn/coprctl/internal/cerr"
 )
 
 // FailureRegion is the extracted failing region of a build-chroot log.
@@ -17,6 +19,8 @@ type FailureRegion struct {
 	State   string   `json:"state"`
 	Head    string   `json:"head,omitempty"`
 	Lines   []string `json:"lines"`
+	// Err is set when the log could not be read.
+	Err error `json:"-" yaml:"-"`
 }
 
 // ExtractFailures fetches the log for each failed chroot of a build and
@@ -27,21 +31,82 @@ func (t *Tailer) ExtractFailures(ctx context.Context, buildID int) ([]FailureReg
 	if err != nil {
 		return nil, err
 	}
-	var failures []FailureRegion
+	failures := []FailureRegion{}
+	sourceFailed := false
 	for _, bc := range chroots {
 		if !isFailed(bc.State) {
 			continue
 		}
-		url := strings.TrimRight(bc.ResultURL, "/") + "/builder-live.log.gz"
-		region, err := extractRegion(ctx, t.Client.HTTP, url, buildID, bc.Chroot, bc.State)
-		if err != nil {
-			// Record the fetch error so the agent knows the log was not read.
-			region = FailureRegion{BuildID: buildID, Chroot: bc.Chroot, State: bc.State,
-				Head: fmt.Sprintf("could not fetch log: %v", err)}
+		// A chroot without results never started, because the source build
+		// failed. That log is the same for all of them.
+		if bc.ResultURL == "" {
+			if !sourceFailed {
+				sourceFailed = true
+				region, err := t.sourceFailure(ctx, buildID)
+				if err != nil {
+					return nil, err
+				}
+				failures = append(failures, region)
+			}
+			continue
 		}
-		failures = append(failures, region)
+		url := strings.TrimRight(bc.ResultURL, "/") + "/builder-live.log.gz"
+		failures = append(failures, t.failureRegion(ctx, url, buildID, bc.Chroot, bc.State))
 	}
 	return failures, nil
+}
+
+// sourceBuild is what a failed source build is reported as in place of a chroot.
+// Copr uses the same name for its results directory.
+const sourceBuild = "srpm-builds"
+
+// sourceFailure extracts the failing region of a build's source build log.
+func (t *Tailer) sourceFailure(ctx context.Context, buildID int) (FailureRegion, error) {
+	b, err := t.Client.GetBuild(ctx, buildID)
+	if err != nil {
+		return FailureRegion{}, err
+	}
+	dir := b.ProjectDir
+	if dir == "" {
+		dir = b.ProjectName
+	}
+	owner := strings.TrimSuffix(strings.TrimRight(b.RepoURL, "/"), "/"+b.ProjectName)
+	url := fmt.Sprintf("%s/%s/%s/%08d/builder-live.log.gz", owner, dir, sourceBuild, buildID)
+	return t.failureRegion(ctx, url, buildID, sourceBuild, "failed"), nil
+}
+
+// failureRegion extracts the failing region of a log. A log that cannot be read
+// is recorded in the region, so the caller knows it was not.
+func (t *Tailer) failureRegion(ctx context.Context, url string, buildID int, chroot, state string) FailureRegion {
+	region, err := extractRegion(ctx, t.Client.HTTP, url, buildID, chroot, state)
+	if err != nil {
+		return FailureRegion{BuildID: buildID, Chroot: chroot, State: state,
+			Head: fmt.Sprintf("could not fetch log: %v", err), Err: err}
+	}
+	return region
+}
+
+// UnreadableLogs returns an error when chroots failed but not one of their logs
+// could be read, so there is nothing to diagnose from.
+func UnreadableLogs(buildID int, failures []FailureRegion) error {
+	if len(failures) == 0 {
+		return nil
+	}
+	gone := true
+	for _, f := range failures {
+		if f.Err == nil {
+			return nil
+		}
+		gone = gone && cerr.ExitCodeFor(f.Err) == cerr.ExitNotFound
+	}
+	if gone {
+		return cerr.New("logs_not_found", cerr.ExitNotFound,
+			fmt.Sprintf("the logs of build %d are gone", buildID)).
+			WithHint("Copr removes the results of old builds; rebuild the package to get a new log")
+	}
+	err := cerr.Transport(fmt.Sprintf("could not read any log of build %d", buildID))
+	err.Retryable = true
+	return err
 }
 
 func isFailed(state string) bool {
@@ -104,6 +169,9 @@ func fetchLines(ctx context.Context, hc *http.Client, url string) ([]string, err
 		return nil, err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		return nil, cerr.NotFound(url)
+	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("log fetch failed: %d", resp.StatusCode)
 	}

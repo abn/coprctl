@@ -16,8 +16,8 @@ type State string
 const (
 	// Active means the distro release is current and accepts new builds.
 	Active State = "active"
-	// Preserved means the release is EOL: existing repos remain but no new
-	// builds are accepted.
+	// Preserved means the release is past its distribution EOL: existing repos
+	// remain, and the instance may retire the chroot at any time.
 	Preserved State = "preserved"
 	// Deleted means the chroot no longer exists in the instance catalog.
 	Deleted State = "deleted"
@@ -32,14 +32,15 @@ type Info struct {
 	State   State
 }
 
-// eol holds the EOL date (last day the release accepts new builds) for a
-// distro/version pair. Dates are the final day a release is supported.
+// eol holds the distribution EOL date for a distro/version pair: the final day
+// a release is supported. Fedora dates follow the Bodhi release schedule.
 var eol = map[string]map[string]struct{ year, month, day int }{
 	"fedora": {
 		"32": {2021, 5, 25}, "33": {2021, 11, 30}, "34": {2022, 6, 7},
 		"35": {2022, 12, 13}, "36": {2023, 5, 16}, "37": {2023, 12, 5},
 		"38": {2024, 5, 21}, "39": {2024, 11, 26}, "40": {2025, 5, 13},
-		"41": {2025, 12, 2}, "42": {2026, 6, 16}, "43": {2026, 12, 1},
+		"41": {2025, 12, 15}, "42": {2026, 5, 27}, "43": {2026, 12, 2},
+		"44": {2027, 6, 2}, "45": {2027, 12, 8},
 	},
 	"epel": {
 		"7": {2024, 6, 30}, "8": {2029, 5, 31}, "9": {2032, 5, 31},
@@ -122,9 +123,4 @@ func Classify(name string, inCatalog bool) State {
 		return Preserved
 	}
 	return Active
-}
-
-// IsActive reports whether a chroot accepts new builds.
-func IsActive(name string, inCatalog bool) bool {
-	return Classify(name, inCatalog) == Active
 }

@@ -4,6 +4,12 @@ This log tracks the evolution of the knowledge base: page additions,
 deprecations, and structural refactors. It does not track software releases
 or implementation milestones; repository changes belong in the commit history.
 
+## 2026-12-23
+
+* **Update**: ADR 0008 and the quick start no longer say that a chroot past its
+  distribution EOL refuses builds: the catalog lists only chroots the instance
+  still builds for.
+
 ## 2026-09-20
 
 * **Creation**: Added a "Triggering a rebuild without a forge hook" section

@@ -107,9 +107,13 @@ func warnIfInactive(cmd *cobra.Command, name string, catalog copr.MockChroots) {
 	if _, ok := catalog[name]; !ok {
 		inCatalog = len(catalog) == 0
 	}
-	if !chroot.IsActive(name, inCatalog) {
-		fmt.Fprintf(cmd.ErrOrStderr(), "warning: chroot %q is %s and will not accept new builds\n",
-			name, chroot.Classify(name, inCatalog))
+	// The catalog lists only chroots the instance still builds for, so a
+	// listed chroot past its EOL is a heads-up, not a refusal.
+	switch chroot.Classify(name, inCatalog) {
+	case chroot.Preserved:
+		fmt.Fprintf(cmd.ErrOrStderr(), "warning: chroot %q is past its distribution EOL (preserved); the instance may stop building for it\n", name)
+	case chroot.Deleted:
+		fmt.Fprintf(cmd.ErrOrStderr(), "warning: chroot %q is not in the instance catalog and will not accept new builds\n", name)
 	}
 }
 

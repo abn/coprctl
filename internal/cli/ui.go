@@ -46,6 +46,9 @@ func newUICmd(app *App) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if len(out.fieldList()) > 0 {
+				return renderResult(cmd, &out, rows)
+			}
 			t := render.NewTable("PACKAGE", "CHROOT", "STATE", "BUILD", "VERSION")
 			for _, row := range rows {
 				for ch, info := range row.Chroots {

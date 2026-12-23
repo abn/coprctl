@@ -9,6 +9,8 @@ or implementation milestones; repository changes belong in the commit history.
 * **Update**: The quick start and the debugging guide say how `build watch` and
   `build submit --watch` report a failed or canceled build.
 * **Update**: The debugging guide covers builds whose logs Copr already pruned.
+* **Update**: The agent contract and the CLI grammar describe what `--fields`
+  selects.
 * **Update**: ADR 0008 and the quick start no longer say that a chroot past its
   distribution EOL refuses builds: the catalog lists only chroots the instance
   still builds for.

@@ -61,6 +61,12 @@ func Render(w io.Writer, format Format, v any) error {
 // RenderColored writes v to w in the given format, optionally with ANSI color
 // for the human (table, plain) formats.
 func RenderColored(w io.Writer, format Format, v any, color bool) error {
+	if p, ok := v.(Projection); ok {
+		v = p.value
+		if format == FormatTable || format == FormatPlain {
+			v = p.table()
+		}
+	}
 	switch format {
 	case FormatJSON:
 		enc := json.NewEncoder(w)

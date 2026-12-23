@@ -34,7 +34,7 @@ func newBuildWatchCmd(app *App, out *outFlags) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return watchBuilds(cmd, c, ids, until, out.format)
+			return watchBuilds(cmd, c, ids, until, out)
 		},
 	}
 	cmd.Flags().StringVar(&until, "until", untilTerminal, "stop at state (succeeded, failed, canceled, skipped, terminal)")
@@ -44,7 +44,7 @@ func newBuildWatchCmd(app *App, out *outFlags) *cobra.Command {
 // watchBuilds polls the builds until each one reaches the until state or can no
 // longer reach it, printing state changes as they happen. The error reports the
 // outcome: a failed or canceled build exits 4 unless that state was asked for.
-func watchBuilds(cmd *cobra.Command, c *copr.Client, ids []int, until, format string) error {
+func watchBuilds(cmd *cobra.Command, c *copr.Client, ids []int, until string, out *outFlags) error {
 	bus := events.New()
 	defer bus.Close()
 	sub := bus.Subscribe(1024)
@@ -72,7 +72,7 @@ func watchBuilds(cmd *cobra.Command, c *copr.Client, ids []int, until, format st
 				}
 				continue
 			}
-			if err := printWatchEvent(cmd.OutOrStdout(), ev, format); err != nil {
+			if err := printWatchEvent(cmd.OutOrStdout(), ev, out); err != nil {
 				return err
 			}
 			if ev.Kind == events.KindBuildState && (ev.State == until || copr.IsTerminal(ev.State)) {
@@ -84,9 +84,9 @@ func watchBuilds(cmd *cobra.Command, c *copr.Client, ids []int, until, format st
 	return watchOutcome(ended, until)
 }
 
-func printWatchEvent(w io.Writer, ev events.Event, format string) error {
-	if format == "jsonl" {
-		return printEvent(w, ev)
+func printWatchEvent(w io.Writer, ev events.Event, out *outFlags) error {
+	if out.format == "jsonl" || len(out.fieldList()) > 0 {
+		return printEvent(w, ev, out.fieldList())
 	}
 	if ev.Chroot != "" {
 		_, err := fmt.Fprintf(w, "build %d %s: %s -> %s\n", ev.BuildID, ev.Chroot, ev.Prev, ev.State)

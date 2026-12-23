@@ -19,8 +19,10 @@ surface. Breaking it is a major version bump.
 3. **Failure is legible.** Structured error objects with a retryability hint.
 4. **Safe by construction.** Destructive operations require explicit consent an
    agent cannot supply by accident.
-5. **Cheap in context.** `--fields` limits list output; `log failures`
-   summarises build failures instead of ingesting whole logs.
+5. **Cheap in context.** `--fields id,state` keeps only those top-level fields
+   of a result, in every output format; a name the result does not have is a
+   warning on stderr, never a failure. `log failures` summarises build failures
+   instead of ingesting whole logs.
 
 ## Exit codes
 

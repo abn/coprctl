@@ -162,7 +162,7 @@ func TestConsumeEventsDrainsTheQueue(t *testing.T) {
 	done := make(chan struct{})
 	close(done)
 	var out bytes.Buffer
-	if err := consumeEvents(context.Background(), ch, done, "", &out); err != nil {
+	if err := consumeEvents(context.Background(), ch, done, "", nil, &out); err != nil {
 		t.Fatal(err)
 	}
 	if got := strings.Count(out.String(), "a line"); got != lines {

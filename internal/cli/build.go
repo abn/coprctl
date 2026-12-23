@@ -451,7 +451,7 @@ func newBuildSubmitCmd(app *App, out *outFlags) *cobra.Command {
 				return err
 			}
 
-			// Warn when a targeted chroot is EOL and will not accept builds.
+			// Warn when a targeted chroot is EOL or gone from the catalog.
 			warnInactiveChroots(cmd, *chroots, app)
 
 			// The :dir from the reference wins over the --dir flag.

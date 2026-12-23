@@ -22,18 +22,29 @@ func TestWarnIfInactive(t *testing.T) {
 
 	// EOL chroot in catalog: warns.
 	catalog := copr.MockChroots{
-		"fedora-42-x86_64": "Fedora 42",
-		"fedora-43-x86_64": "Fedora 43",
+		"fedora-42-x86_64":      "Fedora 42",
+		"fedora-rawhide-x86_64": "",
 	}
 	cmd.SetArgs(nil)
 	warnIfInactive(cmd, "fedora-42-x86_64", catalog)
 	if !strings.Contains(buf.String(), "preserved") {
 		t.Errorf("expected preserved warning, got %q", buf.String())
 	}
+	if strings.Contains(buf.String(), "will not accept") {
+		t.Errorf("a chroot in the catalog still accepts builds, got %q", buf.String())
+	}
 
-	// Active chroot: no warning.
+	// Chroot missing from the catalog: warns that builds are refused.
 	buf.Reset()
-	warnIfInactive(cmd, "fedora-43-x86_64", catalog)
+	warnIfInactive(cmd, "fedora-40-x86_64", catalog)
+	if !strings.Contains(buf.String(), "will not accept") {
+		t.Errorf("expected refusal warning, got %q", buf.String())
+	}
+
+	// Active chroot: no warning. Rawhide never goes EOL, so this case does not
+	// expire with the calendar.
+	buf.Reset()
+	warnIfInactive(cmd, "fedora-rawhide-x86_64", catalog)
 	if buf.Len() != 0 {
 		t.Errorf("expected no warning for active chroot, got %q", buf.String())
 	}

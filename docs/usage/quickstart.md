@@ -116,7 +116,9 @@ coprctl chroot list --state active      # only current releases
 coprctl chroot list --distro fedora
 ```
 
-Targeting an EOL chroot for a build warns that it will not accept new builds.
+Targeting a chroot past its distribution EOL warns that the instance may stop
+building for it. Targeting one missing from the catalog warns that it will not
+accept new builds.
 
 To add or remove chroots on a project:
 

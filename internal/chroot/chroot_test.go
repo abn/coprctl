@@ -49,9 +49,9 @@ func TestClassify(t *testing.T) {
 		inCatalog bool
 		want      State
 	}{
-		// 42 went EOL 2026-06-16.
+		// 42 went EOL 2026-05-27.
 		{"fedora-42-x86_64", true, Preserved},
-		// 43 is EOL 2026-12-01, still active today.
+		// 43 is EOL 2026-12-02, still active today.
 		{"fedora-43-x86_64", true, Active},
 		// rawhide never EOL.
 		{"fedora-rawhide-x86_64", true, Active},
@@ -60,7 +60,7 @@ func TestClassify(t *testing.T) {
 		// Not in the catalog is Deleted regardless of name.
 		{"fedora-40-x86_64", false, Deleted},
 		// Unknown release stays Active rather than being guessed EOL.
-		{"fedora-45-x86_64", true, Active},
+		{"fedora-99-x86_64", true, Active},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -68,5 +68,27 @@ func TestClassify(t *testing.T) {
 				t.Errorf("Classify(%q, %v) = %q, want %q", tc.name, tc.inCatalog, got, tc.want)
 			}
 		})
+	}
+}
+
+func TestFedoraEOLBoundaries(t *testing.T) {
+	defer func() { now = time.Now }()
+	lastDay := map[string]time.Time{
+		"41": time.Date(2025, 12, 15, 0, 0, 0, 0, time.UTC),
+		"42": time.Date(2026, 5, 27, 0, 0, 0, 0, time.UTC),
+		"43": time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC),
+		"44": time.Date(2027, 6, 2, 0, 0, 0, 0, time.UTC),
+		"45": time.Date(2027, 12, 8, 0, 0, 0, 0, time.UTC),
+	}
+	for version, day := range lastDay {
+		name := "fedora-" + version + "-x86_64"
+		now = func() time.Time { return day }
+		if got := Classify(name, true); got != Active {
+			t.Errorf("%s on its last day = %q, want active", name, got)
+		}
+		now = func() time.Time { return day.AddDate(0, 0, 1) }
+		if got := Classify(name, true); got != Preserved {
+			t.Errorf("%s the day after = %q, want preserved", name, got)
+		}
 	}
 }

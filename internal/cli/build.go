@@ -379,7 +379,8 @@ func newBuildSubmitCmd(app *App, out *outFlags) *cobra.Command {
 	var chroots *[]string
 	var dir string
 	var from, runtimeName string
-	var rpmPath, sha256 string
+	var rpmPaths []string
+	var sha256 string
 	var watch bool
 	var background, enableNet bool
 	var timeout int
@@ -428,16 +429,19 @@ func newBuildSubmitCmd(app *App, out *outFlags) *cobra.Command {
 				ExcludeChroots: *excludeChroots,
 			}
 
+			var rpmUpload copr.RpmUploadSubmit
 			// rpm-upload is a pure local-validation submit path. Its flag
 			// errors are checked before the client is built, so they surface
 			// deterministically instead of being masked by a missing-config
 			// error on machines with no profile.
 			if copr.SourceType(src.sourceType) == copr.SourceRpmUpload {
-				if rpmPath == "" {
+				if len(rpmPaths) == 0 {
 					return cerr.Usage("--rpm is required for rpm-upload source")
 				}
-				if _, statErr := os.Stat(rpmPath); statErr != nil {
-					return fmt.Errorf("path %q not found; pass a local RPM", rpmPath)
+				for _, p := range rpmPaths {
+					if _, statErr := os.Stat(p); statErr != nil {
+						return fmt.Errorf("path %q not found; pass a local RPM", p)
+					}
 				}
 				if len(*chroots) == 0 {
 					return cerr.Usage("--chroot is required for rpm-upload source (an omitted chroot list would publish to every project chroot)")
@@ -445,6 +449,10 @@ func newBuildSubmitCmd(app *App, out *outFlags) *cobra.Command {
 				if unsupported := rpmUploadUnsupportedFlags(cmd); len(unsupported) > 0 {
 					return cerr.Usage(fmt.Sprintf(
 						"rpm-upload does not support the generic build flags yet: %s", strings.Join(unsupported, ", ")))
+				}
+				var err error
+				if rpmUpload, err = rpmUploadFromFiles(rpmPaths, sha256); err != nil {
+					return err
 				}
 			}
 
@@ -542,10 +550,9 @@ func newBuildSubmitCmd(app *App, out *outFlags) *cobra.Command {
 			}
 
 			if copr.SourceType(src.sourceType) == copr.SourceRpmUpload {
-				b, err := c.UploadRpmBuild(cmd.Context(), copr.RpmUploadSubmit{
-					Owner: r.Owner, Project: r.Project, Dir: effDir,
-					RpmPath: rpmPath, Chroots: *chroots, SHA256: sha256,
-				})
+				rpmUpload.Owner, rpmUpload.Project, rpmUpload.Dir = r.Owner, r.Project, effDir
+				rpmUpload.Chroots = *chroots
+				b, err := c.UploadRpmBuild(cmd.Context(), rpmUpload)
 				if err != nil {
 					return mapRpmUploadError(err)
 				}
@@ -553,7 +560,7 @@ func newBuildSubmitCmd(app *App, out *outFlags) *cobra.Command {
 					t := render.NewTable("FIELD", "VALUE")
 					t.Add("ID", fmt.Sprintf("%d", b.ID))
 					t.Add("State", b.State)
-					t.Add("RPM", rpmPath)
+					t.Add("RPM", strings.Join(rpmPaths, ", "))
 					return t
 				}); err != nil {
 					return err
@@ -600,8 +607,8 @@ func newBuildSubmitCmd(app *App, out *outFlags) *cobra.Command {
 	cmd.Flags().StringVar(&dir, "dir", "", "side repo / project directory")
 	cmd.Flags().StringVar(&from, "from", "", "build a local SRPM from this spec directory, then upload and submit")
 	cmd.Flags().StringVar(&runtimeName, "runtime", "auto", "build backend for --from: auto, container, native, mock")
-	cmd.Flags().StringVar(&rpmPath, "rpm", "", "local already-built RPM to publish directly (rpm-upload)")
-	cmd.Flags().StringVar(&sha256, "sha256", "", "expected SHA256 hex digest of the RPM; the build is rejected on mismatch (rpm-upload)")
+	cmd.Flags().StringArrayVar(&rpmPaths, "rpm", nil, "local already-built RPM to publish directly; repeat for subpackages of one source package (rpm-upload)")
+	cmd.Flags().StringVar(&sha256, "sha256", "", "expected SHA256 hex digest of a single RPM, checked before the upload (rpm-upload)")
 	cmd.Flags().BoolVar(&background, "background", false, "submit and return after queueing (the server reports is_background)")
 	cmd.Flags().BoolVar(&enableNet, "enable-net", false, "enable network access in the buildroot")
 	cmd.Flags().IntVar(&timeout, "timeout", 0, "per-build timeout in seconds")

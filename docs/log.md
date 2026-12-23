@@ -16,6 +16,9 @@ or implementation milestones; repository changes belong in the commit history.
   request field the server does not read.
 * **Update**: The manifest guide lists `runtimeDependencies` as readable, now
   that the API returns it.
+* **Update**: Rewrote the rpm-upload section of the submitting-builds guide for
+  the tarball request format: repeatable `--rpm`, package identity read from the
+  RPM headers, and the local `--sha256` check.
 
 ## 2026-09-20
 

@@ -69,7 +69,7 @@ your machine with access to your files, so use them only with specs you trust.
 
 ## Publishing an already-built RPM
 
-`--source rpm-upload --rpm PATH` publishes a local, already-built RPM directly
+`--source rpm-upload --rpm PATH` publishes local, already-built RPMs directly
 into the chosen chroots, skipping the SRPM build and dist-git import. It is a
 build-submit-only source and is not offered to `package create` or
 `package edit`.
@@ -79,8 +79,15 @@ coprctl build submit OWNER/PROJECT --source rpm-upload --rpm ./hello-1.0.rpm --c
 ```
 
 `--chroot` is required: an omitted chroot list would publish to every active
-project chroot. `--sha256 HEX` verifies the uploaded file against an expected
-digest, and the server rejects the build on mismatch.
+project chroot. Repeat `--rpm` to publish the subpackages of one source package
+in one build; RPMs from different source packages are rejected.
+
+coprctl packs the files into the tarball the endpoint expects, reads the
+package name, version, release, and epoch from the RPM headers, and includes a
+`sha256.json` manifest that the builder verifies. `--sha256 HEX` additionally
+checks a single RPM against an expected digest before anything is uploaded.
+This needs an instance running Copr frontend 2.10 or newer, which replaced the
+earlier single-file form.
 
 The route is gated by the instance's `DIRECT_RPM_UPLOAD` setting. On instances
 where it is off (including Fedora infrastructure) the command fails with a

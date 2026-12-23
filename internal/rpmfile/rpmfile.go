@@ -8,6 +8,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/abn/coprctl/internal/cerr"
 )
@@ -19,7 +20,11 @@ type RPM struct {
 	Release string
 	Arch    string
 	Summary string
-	Files   []FileInfo
+	Epoch   *int // nil when the package sets no epoch
+	// SourceRPM is the file name of the SRPM the package was built from; empty
+	// in a source package.
+	SourceRPM string
+	Files     []FileInfo
 }
 
 // FileInfo is one file the package installs.
@@ -43,11 +48,13 @@ const (
 	tagName           = 1000
 	tagVersion        = 1001
 	tagRelease        = 1002
+	tagEpoch          = 1003
 	tagSummary        = 1004
 	tagArch           = 1022
 	tagOldFilenames   = 1027
 	tagFileSizes      = 1028
 	tagFileModes      = 1030
+	tagSourceRPM      = 1044
 	tagFileDirIndexes = 1116
 	tagBaseNames      = 1117
 	tagDirNames       = 1118
@@ -167,11 +174,18 @@ func parseHeader(data []byte, off int) (*header, int, error) {
 
 func parseMain(h *header) (*RPM, error) {
 	r := &RPM{
-		Name:    h.str(tagName),
-		Version: h.str(tagVersion),
-		Release: h.str(tagRelease),
-		Arch:    h.str(tagArch),
-		Summary: h.str(tagSummary),
+		Name:      h.str(tagName),
+		Version:   h.str(tagVersion),
+		Release:   h.str(tagRelease),
+		Arch:      h.str(tagArch),
+		Summary:   h.str(tagSummary),
+		SourceRPM: h.str(tagSourceRPM),
+	}
+	if e, ok := h.find(tagEpoch); ok {
+		if v, err := h.ints(e, 4); err == nil && len(v) > 0 {
+			epoch := int(v[0])
+			r.Epoch = &epoch
+		}
 	}
 	files, err := h.files()
 	if err != nil {
@@ -179,6 +193,23 @@ func parseMain(h *header) (*RPM, error) {
 	}
 	r.Files = files
 	return r, nil
+}
+
+// SourceNVR returns the name, version, and release of the source package the
+// RPM was built from, which differ from its own for a subpackage. It falls back
+// to the RPM's own values when the source RPM is not recorded.
+func (r *RPM) SourceNVR() (name, version, release string) {
+	nvr := strings.TrimSuffix(strings.TrimSuffix(r.SourceRPM, ".rpm"), ".src")
+	nvr = strings.TrimSuffix(nvr, ".nosrc")
+	rel := strings.LastIndexByte(nvr, '-')
+	if rel <= 0 {
+		return r.Name, r.Version, r.Release
+	}
+	ver := strings.LastIndexByte(nvr[:rel], '-')
+	if ver <= 0 {
+		return r.Name, r.Version, r.Release
+	}
+	return nvr[:ver], nvr[ver+1 : rel], nvr[rel+1:]
 }
 
 // str returns the first string value of tag, or "".

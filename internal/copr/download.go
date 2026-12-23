@@ -48,7 +48,7 @@ func BuiltPackageFilename(p BuiltPackage) string {
 // with auth applied, mirroring UploadBuild. A 404 is returned as
 // ErrFileNotFound so the caller can warn and continue.
 func (c *Client) DownloadFile(ctx context.Context, url, destPath string) error {
-	resp, err := c.requestURL(ctx, http.MethodGet, url, nil, "")
+	resp, err := c.forTransfer().requestURL(ctx, http.MethodGet, url, nil, "")
 	if err != nil {
 		return err
 	}

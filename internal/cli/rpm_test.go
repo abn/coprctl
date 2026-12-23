@@ -85,9 +85,9 @@ func fHeader(tags []fTag) []byte {
 
 // buildFixtureRPM writes a small RPM with two files using the rpm 6 header
 // type numbering, and returns its path.
-func buildFixtureRPM(t *testing.T) string {
+func buildFixtureRPM(t *testing.T, extra ...fTag) string {
 	t.Helper()
-	main := fHeader([]fTag{
+	main := fHeader(append([]fTag{
 		{1000, 6, 1, fStr("coprctl")},
 		{1001, 6, 1, fStr("1.0.0")},
 		{1002, 6, 1, fStr("1.fc44")},
@@ -95,7 +95,7 @@ func buildFixtureRPM(t *testing.T) string {
 		{5000, 8, 2, fStrArr("/usr/bin/coprctl", "/usr/share/man/man1/coprctl.1.gz")},
 		{1028, 4, 2, fI32(8936440, 1234)},
 		{1030, 3, 2, fI16(0o100755, 0o100644)},
-	})
+	}, extra...))
 	lead := make([]byte, 96)
 	binary.BigEndian.PutUint32(lead, 0xedabeedb)
 	sig := make([]byte, 16)

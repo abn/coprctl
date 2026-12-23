@@ -168,8 +168,8 @@ func TestSitemap(t *testing.T) {
 	}
 	sm := read(t, filepath.Join(out, "sitemap.xml"))
 	for _, want := range []string{
-		"https://coprctl.abn.is/wiki/usage/quickstart.html",
-		"https://coprctl.abn.is/wiki/",
+		"https://coprctl.lab.abn.is/wiki/usage/quickstart.html",
+		"https://coprctl.lab.abn.is/wiki/",
 	} {
 		if !strings.Contains(sm, want) {
 			t.Errorf("sitemap.xml missing %q", want)

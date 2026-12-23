@@ -122,7 +122,7 @@ func (r *Renderer) RenderAll(docsRoot, out string) error {
 }
 
 // sitemapBase is the canonical origin used for absolute sitemap URLs.
-const sitemapBase = "https://coprctl.abn.is"
+const sitemapBase = "https://coprctl.lab.abn.is"
 
 // writeSitemap emits sitemap.xml beside wiki/ so crawlers find every page.
 func (r *Renderer) writeSitemap(out string) error {

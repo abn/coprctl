@@ -256,7 +256,7 @@ func (c *Client) GetBuild(ctx context.Context, id int) (*Build, error) {
 
 // SourceBuildConfig is the source definition and build options a build was
 // created with, as stored server-side. source_dict mixes strings, ints, and
-// arrays, so it cannot share the string-only Package.SourceDict type.
+// arrays, so it is decoded separately from Package.SourceDict.
 type SourceBuildConfig struct {
 	SourceType   string         `json:"source_type"`
 	SourceDict   map[string]any `json:"source_dict"`
@@ -298,13 +298,24 @@ func (c *Client) ListBuilds(ctx context.Context, owner, project, pkg string, lim
 	})
 }
 
+// SourceDict is a stored source definition. Most values are strings, but some
+// source types store lists, such as python_versions for PyPI.
+type SourceDict map[string]any
+
+// String returns the string value of key, or "" when it is absent or not a
+// string.
+func (d SourceDict) String(key string) string {
+	s, _ := d[key].(string)
+	return s
+}
+
 // Package is a Copr package (a source definition, not an RPM).
 type Package struct {
-	ID          int               `json:"id"`
-	Name        string            `json:"name"`
-	SourceType  SourceType        `json:"source_type"`
-	AutoRebuild bool              `json:"auto_rebuild"`
-	SourceDict  map[string]string `json:"source_dict"`
+	ID          int        `json:"id"`
+	Name        string     `json:"name"`
+	SourceType  SourceType `json:"source_type"`
+	AutoRebuild bool       `json:"auto_rebuild"`
+	SourceDict  SourceDict `json:"source_dict"`
 }
 
 // PackageList is the list result.

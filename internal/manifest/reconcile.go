@@ -157,12 +157,12 @@ func ExportFromLive(ctx context.Context, c *copr.Client, owner, project string) 
 		src := Source{Type: string(p.SourceType)}
 		switch copr.SourceType(p.SourceType) {
 		case copr.SourceSCM:
-			src.CloneURL = p.SourceDict["clone_url"]
-			src.Committish = p.SourceDict["committish"]
-			src.Subdirectory = p.SourceDict["subdirectory"]
-			src.Spec = p.SourceDict["spec"]
+			src.CloneURL = p.SourceDict.String("clone_url")
+			src.Committish = p.SourceDict.String("committish")
+			src.Subdirectory = p.SourceDict.String("subdirectory")
+			src.Spec = p.SourceDict.String("spec")
 		case copr.SourceDistGit:
-			src.Committish = p.SourceDict["committish"]
+			src.Committish = p.SourceDict.String("committish")
 		}
 		pkg := Package{Name: p.Name, Source: src}
 		if p.AutoRebuild {

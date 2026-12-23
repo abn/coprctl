@@ -2,6 +2,8 @@ package cli
 
 import (
 	"fmt"
+	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -59,7 +61,7 @@ func (s *sourceFlags) bind(cmd *cobra.Command) {
 
 	f.StringVar(&s.pypiName, "pypi-name", "", "pypi: package name")
 	f.StringVar(&s.pypiVersion, "pypi-version", "", "pypi: version")
-	f.StringVar(&s.pythonVersions, "python-versions", "", "pypi: python versions")
+	f.StringVar(&s.pythonVersions, "python-versions", "", "pypi: comma-separated python versions, e.g. 3")
 
 	f.StringVar(&s.gemName, "gem", "", "rubygems: gem name")
 
@@ -103,7 +105,11 @@ func (s *sourceFlags) sourceMap() (copr.SourceType, map[string]any, error) {
 		m["pypi_package_name"] = s.pypiName
 		setSS(m, "pypi_package_version", s.pypiVersion)
 		if s.pythonVersions != "" {
-			m["python_versions"] = []string{s.pythonVersions}
+			var versions []string
+			for _, v := range strings.Split(s.pythonVersions, ",") {
+				versions = append(versions, strings.TrimSpace(v))
+			}
+			m["python_versions"] = versions
 		}
 	case copr.SourceRubyGems:
 		if s.gemName == "" {
@@ -114,7 +120,11 @@ func (s *sourceFlags) sourceMap() (copr.SourceType, map[string]any, error) {
 		if s.script == "" {
 			return "", nil, fmt.Errorf("--script is required for custom source")
 		}
-		m["script"] = s.script
+		body, err := os.ReadFile(s.script)
+		if err != nil {
+			return "", nil, cerr.Usage(fmt.Sprintf("cannot read --script: %v", err))
+		}
+		m["script"] = string(body)
 		setSS(m, "chroot", s.scriptChroot)
 		setSS(m, "builddeps", s.scriptBuilddeps)
 	case copr.SourceURL:

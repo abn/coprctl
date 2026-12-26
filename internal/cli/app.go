@@ -173,9 +173,11 @@ func Root(app *App) *cobra.Command {
 	root := &cobra.Command{
 		Use:           "coprctl",
 		Short:         "A reimagined CLI for the Fedora Copr build system",
+		Version:       versionString(),
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
+	root.SetVersionTemplate("{{.Version}}\n")
 	root.PersistentFlags().StringVar(&app.profile, "profile", app.profile, "instance profile")
 	root.PersistentFlags().StringVar(&app.cfgPath, "config", app.cfgPath, "config file path")
 	root.PersistentFlags().StringVar(&app.legacy, "legacy-config", app.legacy, "legacy config path (read-only)")

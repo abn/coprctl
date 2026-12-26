@@ -12,12 +12,16 @@ var (
 	date    = "unknown"
 )
 
+func versionString() string {
+	return fmt.Sprintf("coprctl %s (commit %s, built %s)", version, commit, date)
+}
+
 func newVersionCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "version",
 		Short: "Print version and build information",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			fmt.Fprintf(cmd.OutOrStdout(), "coprctl %s (commit %s, built %s)\n", version, commit, date)
+			fmt.Fprintln(cmd.OutOrStdout(), versionString())
 			return nil
 		},
 	}

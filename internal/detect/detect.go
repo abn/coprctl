@@ -69,7 +69,7 @@ var (
 	reLicense     = regexp.MustCompile(`(?m)^License:\s*(.+)$`)
 	reBuildArch   = regexp.MustCompile(`(?m)^BuildArch:\s*(\S+)`)
 	reSource0     = regexp.MustCompile(`(?m)^Source0?:\s*(\S+)`)
-	reNetwork     = regexp.MustCompile(`(?mi)(go mod download|cargo fetch|npm (ci|install)|pip install|wget|curl)`)
+	reNetwork     = regexp.MustCompile(`(?i)(?:^|[^\w-])(go\s+mod\s+download|cargo\s+fetch|npm\s+(?:ci|install)|pip\s+install|wget|curl)(?:$|[^\w-])`)
 	reRHEL        = regexp.MustCompile(`(?m)%\{?\??rhel`)
 	reAutorelease = regexp.MustCompile(`%autorelease|%autochangelog`)
 	reRustVersion = regexp.MustCompile(`(?m)^\s*rust-version\s*=\s*["']([^"']+)["']`)
@@ -220,8 +220,11 @@ func (r *Result) readCargo(path string) {
 }
 
 func (r *Result) readGit(path string) {
-	// Best-effort: read the origin remote from .git/config.
-	cfg := filepath.Join(path, ".git", "config")
+	// Best-effort: resolve the git config (handling worktrees, submodules, and subdirectories).
+	cfg := resolveGitConfig(path)
+	if cfg == "" {
+		return
+	}
 	data, err := os.ReadFile(cfg)
 	if err != nil {
 		return
@@ -248,6 +251,62 @@ func (r *Result) readGit(path string) {
 	r.Forge = detectForge(r.CloneURL)
 	r.RepoName = repoName(r.CloneURL)
 	r.DefaultBranch = "main"
+}
+
+// resolveGitConfig walks up from startDir to locate the effective git config
+// file. It handles standard .git directories, worktrees (via gitdir and
+// commondir), and submodules (via gitdir without commondir).
+func resolveGitConfig(startDir string) string {
+	dir, err := filepath.Abs(startDir)
+	if err != nil {
+		dir = startDir
+	}
+	for {
+		dotGit := filepath.Join(dir, ".git")
+		info, err := os.Stat(dotGit)
+		if err == nil {
+			if info.IsDir() {
+				return filepath.Join(dotGit, "config")
+			}
+			if info.Mode().IsRegular() {
+				data, err := os.ReadFile(dotGit)
+				if err != nil {
+					return ""
+				}
+				var gitDir string
+				for _, line := range strings.Split(string(data), "\n") {
+					line = strings.TrimSpace(line)
+					if strings.HasPrefix(line, "gitdir:") {
+						gitDir = strings.TrimSpace(strings.TrimPrefix(line, "gitdir:"))
+						break
+					}
+				}
+				if gitDir == "" {
+					return ""
+				}
+				if !filepath.IsAbs(gitDir) {
+					gitDir = filepath.Join(dir, gitDir)
+				}
+				gitDir = filepath.Clean(gitDir)
+				commonData, err := os.ReadFile(filepath.Join(gitDir, "commondir"))
+				if err == nil {
+					common := strings.TrimSpace(string(commonData))
+					if common != "" {
+						if !filepath.IsAbs(common) {
+							common = filepath.Join(gitDir, common)
+						}
+						return filepath.Join(filepath.Clean(common), "config")
+					}
+				}
+				return filepath.Join(gitDir, "config")
+			}
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return ""
+		}
+		dir = parent
+	}
 }
 
 func detectForge(url string) string {
@@ -296,7 +355,7 @@ func parseSpec(path string) (SpecInfo, error) {
 		Homepage:        firstMatch(reHomepage, text),
 		License:         firstMatch(reLicense, text),
 		BuildArch:       firstMatch(reBuildArch, text),
-		NetworkInBuild:  reNetwork.MatchString(text),
+		NetworkInBuild:  hasNetworkInBuild(text),
 		HasAutorelease:  reAutorelease.MatchString(text),
 		RHELConditional: reRHEL.MatchString(text),
 	}
@@ -311,6 +370,96 @@ func firstMatch(re *regexp.Regexp, s string) string {
 		return strings.TrimSpace(m[1])
 	}
 	return ""
+}
+
+var (
+	buildSections = map[string]bool{
+		"%prep":                   true,
+		"%conf":                   true,
+		"%build":                  true,
+		"%install":                true,
+		"%check":                  true,
+		"%generate_buildrequires": true,
+	}
+	otherSections = map[string]bool{
+		"%description":   true,
+		"%files":         true,
+		"%changelog":     true,
+		"%package":       true,
+		"%pre":           true,
+		"%post":          true,
+		"%preun":         true,
+		"%postun":        true,
+		"%pretrans":      true,
+		"%posttrans":     true,
+		"%trigger":       true,
+		"%triggerin":     true,
+		"%triggerun":     true,
+		"%triggerpostun": true,
+		"%verifyscript":  true,
+	}
+)
+
+// hasNetworkInBuild reports whether a build-time scriptlet section invokes a
+// network-fetching command, ignoring comments and spec metadata sections.
+func hasNetworkInBuild(text string) bool {
+	inBuildSection := false
+	for _, raw := range strings.Split(text, "\n") {
+		trimmed := strings.TrimSpace(raw)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		if strings.HasPrefix(trimmed, "%") {
+			token := strings.Fields(trimmed)[0]
+			low := strings.ToLower(token)
+			if buildSections[low] {
+				inBuildSection = true
+				continue
+			}
+			if otherSections[low] ||
+				strings.HasPrefix(low, "%trigger") ||
+				strings.HasPrefix(low, "%filetrigger") ||
+				strings.HasPrefix(low, "%transfiletrigger") {
+				inBuildSection = false
+				continue
+			}
+		}
+		if !inBuildSection {
+			continue
+		}
+		line := stripInlineComment(raw)
+		if reNetwork.MatchString(line) {
+			return true
+		}
+	}
+	return false
+}
+
+func stripInlineComment(line string) string {
+	var inSingle, inDouble, escaped bool
+	for i := 0; i < len(line); i++ {
+		c := line[i]
+		if escaped {
+			escaped = false
+			continue
+		}
+		if c == '\\' && !inSingle {
+			escaped = true
+			continue
+		}
+		if c == '\'' && !inDouble {
+			inSingle = !inSingle
+			continue
+		}
+		if c == '"' && !inSingle {
+			inDouble = !inDouble
+			continue
+		}
+		if c == '#' && !inSingle && !inDouble && i > 0 && (line[i-1] == ' ' || line[i-1] == '\t') {
+			return line[:i]
+		}
+	}
+	return line
 }
 
 // buildProposal constructs a manifest draft, marking uncertain fields and

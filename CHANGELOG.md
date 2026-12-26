@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.4.0](https://github.com/abn/coprctl/compare/v1.3.0...v1.4.0) (2026-12-26)
+
+
+### Features
+
+* **init:** add --dry-run and --no-apply flags ([55997cc](https://github.com/abn/coprctl/commit/55997cc4ea4180ebd43f39a81591f232d61609f9))
+
+
+### Bug Fixes
+
+* **cli:** support --version and -v on the root command ([54b8852](https://github.com/abn/coprctl/commit/54b8852a62a7d34df40645098fc2daa5bc2440ce))
+* **detect:** resolve worktree git config and ignore spec comments ([f12b427](https://github.com/abn/coprctl/commit/f12b427139a8319b05e6066e75916695abe1cf6d))
+* **init:** vendor all cargo sources and preserve .cargo/config.toml ([c05e4a9](https://github.com/abn/coprctl/commit/c05e4a977e433039990c4db9a9c03c46bf866365))
+* **runtime:** resolve relative workdir paths before mounting ([a20b33b](https://github.com/abn/coprctl/commit/a20b33b61d8692c0c451eab330d73e65fc604c30))
+
+
+### Documentation
+
+* fix release archive name in submitting-builds guide ([4eb2402](https://github.com/abn/coprctl/commit/4eb24023e70d6825cb2e6b69b2c6ba2aa83e4b4c))
+
 ## [1.3.0](https://github.com/abn/coprctl/compare/v1.2.0...v1.3.0) (2026-12-23)
 
 

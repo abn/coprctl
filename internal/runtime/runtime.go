@@ -65,6 +65,17 @@ func (r *cliRuntime) Available() error {
 }
 
 func (r *cliRuntime) Run(ctx context.Context, spec RunSpec) error {
+	args, err := buildRunArgs(spec)
+	if err != nil {
+		return err
+	}
+	cmd := exec.CommandContext(ctx, r.bin, args...)
+	cmd.Stdout = spec.Stdout
+	cmd.Stderr = spec.Stdout
+	return cmd.Run()
+}
+
+func buildRunArgs(spec RunSpec) ([]string, error) {
 	args := []string{"run", "--rm"}
 	if spec.Platform != "" {
 		args = append(args, "--platform", spec.Platform)
@@ -73,22 +84,22 @@ func (r *cliRuntime) Run(ctx context.Context, spec RunSpec) error {
 		args = append(args, "--network", "none")
 	}
 	if spec.WorkDir != "" {
+		absDir, err := filepath.Abs(spec.WorkDir)
+		if err != nil {
+			return nil, fmt.Errorf("resolve workdir %q: %w", spec.WorkDir, err)
+		}
 		mount := spec.Mount
 		if mount == "" {
 			mount = "/work"
 		}
-		args = append(args, "-v", mountArgAt(spec.WorkDir, mount), "-w", mount)
+		args = append(args, "-v", mountArgAt(absDir, mount), "-w", mount)
 	}
 	for _, e := range spec.Env {
 		args = append(args, "-e", e)
 	}
 	args = append(args, spec.Image)
 	args = append(args, spec.Args...)
-
-	cmd := exec.CommandContext(ctx, r.bin, args...)
-	cmd.Stdout = spec.Stdout
-	cmd.Stderr = spec.Stdout
-	return cmd.Run()
+	return args, nil
 }
 
 func (r *cliRuntime) Build(ctx context.Context, spec BuildSpec) error {

@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"context"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -51,5 +52,39 @@ func TestMountArg(t *testing.T) {
 	// optional Linux SELinux relabel.
 	if !strings.HasSuffix(got, ":/sources") && !strings.HasSuffix(got, ":/sources:z") {
 		t.Errorf("mountArgAt(/tmp/work, /sources) = %q, want container mount tail", got)
+	}
+}
+
+func TestBuildRunArgsResolvesRelativeWorkDir(t *testing.T) {
+	for _, wd := range []string{".", "packaging/rpm"} {
+		t.Run(wd, func(t *testing.T) {
+			args, err := buildRunArgs(RunSpec{
+				Image:   "quay.io/abn/rpmbuilder:fedora-44",
+				WorkDir: wd,
+				Mount:   "/sources",
+				Args:    []string{"/usr/bin/rpmbuilder"},
+			})
+			if err != nil {
+				t.Fatalf("buildRunArgs(%q) error: %v", wd, err)
+			}
+			var mountArg string
+			for i := 0; i < len(args)-1; i++ {
+				if args[i] == "-v" {
+					mountArg = args[i+1]
+					break
+				}
+			}
+			if mountArg == "" {
+				t.Fatalf("missing -v mount argument in %v", args)
+			}
+			wantAbs, err := filepath.Abs(wd)
+			if err != nil {
+				t.Fatalf("filepath.Abs(%q) error: %v", wd, err)
+			}
+			hostPart := strings.SplitN(mountArg, ":/sources", 2)[0]
+			if hostPart != filepath.ToSlash(wantAbs) {
+				t.Errorf("host mount path = %q (from %q), want %q", hostPart, mountArg, filepath.ToSlash(wantAbs))
+			}
+		})
 	}
 }

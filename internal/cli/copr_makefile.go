@@ -86,7 +86,8 @@ func renderCoprMakefile(p coprMakefileParams) string {
 			b.WriteString("# BuildRequires in step with it.\n")
 		}
 		b.WriteString("# Vendoring needs a committed Cargo.lock (--locked) and the network\n")
-		b.WriteString("# Copr provides at srpm time.\n")
+		b.WriteString("# Copr provides at srpm time. Output is appended to .cargo/config.toml;\n")
+		b.WriteString("# remove any existing [source.*] table or legacy .cargo/config first.\n")
 	}
 	fmt.Fprintf(&b, "SPEC_TEMPLATE := %s\n", p.SpecTemplate)
 	fmt.Fprintf(&b, "SPEC_NAME     := %s\n", p.SpecName)
@@ -124,9 +125,9 @@ func renderCoprMakefile(p coprMakefileParams) string {
 	b.WriteString("\tgit archive --format=tar HEAD | tar -x -C \"$$root\"; \\\n")
 	if p.HasCargo {
 		b.WriteString("\tcommand -v cargo >/dev/null || { echo \"cargo is missing from the srpm chroot; add 'dnf -y install cargo' above\" >&2; exit 1; }; \\\n")
-		b.WriteString("\t(cd \"$$root\" && cargo vendor --locked --versioned-dirs vendor >/dev/null); \\\n")
 		b.WriteString("\tmkdir -p \"$$root/.cargo\"; \\\n")
-		b.WriteString("\tprintf '%s\\n' '[source.crates-io]' 'replace-with = \"vendored-sources\"' '' '[source.vendored-sources]' 'directory = \"vendor\"' > \"$$root/.cargo/config.toml\"; \\\n")
+		b.WriteString("\t[ ! -s \"$$root/.cargo/config.toml\" ] || printf '\\n' >> \"$$root/.cargo/config.toml\"; \\\n")
+		b.WriteString("\t(cd \"$$root\" && cargo vendor --locked --versioned-dirs vendor) >> \"$$root/.cargo/config.toml\"; \\\n")
 	}
 	if len(p.Subst) == 0 {
 		b.WriteString("\tcp \"$(REPO)/$(SPEC_TEMPLATE)\" \"$$work/SPECS/$(SPEC_NAME)\"; \\\n")

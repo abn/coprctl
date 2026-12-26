@@ -26,8 +26,8 @@ func TestRenderCoprMakefileRust(t *testing.T) {
 		"SPEC_TEMPLATE := packaging/rpm/aetherpak.spec.in",
 		"srpm:",
 		"$(outdir)",
-		"cargo vendor",
-		".cargo/config.toml",
+		"mkdir -p \"$$root/.cargo\"",
+		"cargo vendor --locked --versioned-dirs vendor) >> \"$$root/.cargo/config.toml\"",
 		"rpmbuild",
 		"s|@RPM_VERSION@|$${rpm_version}|g",
 		"$$work/SOURCES",
@@ -37,6 +37,15 @@ func TestRenderCoprMakefileRust(t *testing.T) {
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("makefile missing %q", want)
+		}
+	}
+	for _, forbid := range []string{
+		"cargo vendor --locked --versioned-dirs vendor >/dev/null",
+		"[source.crates-io]",
+		" > \"$$root/.cargo/config.toml\"",
+	} {
+		if strings.Contains(out, forbid) {
+			t.Errorf("makefile must not contain %q", forbid)
 		}
 	}
 	if !strings.Contains(out, "\n\tset -eu;") {

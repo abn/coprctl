@@ -50,6 +50,7 @@ func newInitCmd(app *App) *cobra.Command {
 	var path, owner, name string
 	var chroots *[]string
 	var yes *bool
+	var dryRun, noApply bool
 	cmd := &cobra.Command{
 		Use:   "init [PATH]",
 		Short: "Scaffold a manifest and create a working Copr project",
@@ -89,36 +90,79 @@ func newInitCmd(app *App) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			makefile := "not-needed"
+			var makefileTarget, makefileContent string
+			repoDir := p
+			if abs, err := filepath.Abs(p); err == nil {
+				repoDir = abs
+			}
+			if res.HasCoprMake {
+				makefileTarget = filepath.Join(repoDir, ".copr", "Makefile")
+				makefile = "exists:" + makefileTarget
+			} else if mp, ok := makefileParams(res); ok {
+				makefileTarget = filepath.Join(repoDir, ".copr", "Makefile")
+				makefileContent = renderCoprMakefile(mp)
+				makefile = "would-write:" + makefileTarget
+			}
+			if dryRun {
+				if isHuman(cmd, &out) {
+					w := cmd.OutOrStdout()
+					fmt.Fprintf(w, "dry run: would write %s (apply=%t)\n", manifestPath, !noApply)
+					fmt.Fprintf(w, "project: %s/%s\n", owner, m.Metadata.Name)
+					fmt.Fprintf(w, "makefile: %s\n", makefile)
+					fmt.Fprintf(w, "\n--- %s ---\n%s", manifestPath, string(data))
+					if makefileContent != "" {
+						fmt.Fprintf(w, "\n--- %s ---\n%s", makefileTarget, makefileContent)
+					}
+					return nil
+				}
+				result := map[string]any{
+					"dry_run":            true,
+					"init":               false,
+					"apply":              !noApply,
+					"manifest":           manifestPath,
+					"manifest_content":   string(data),
+					"makefile":           makefile,
+					"project":            owner + "/" + m.Metadata.Name,
+					"packages":           len(m.Spec.Packages),
+					"chroots":            len(*chroots),
+					"inferred":           len(res.Specs),
+					"decisions_required": res.Decisions,
+				}
+				if makefileContent != "" {
+					result["makefile_content"] = makefileContent
+				}
+				return renderResult(cmd, &out, result)
+			}
 			if !*yes {
+				if noApply {
+					return fmt.Errorf("--yes is required to write files non-interactively")
+				}
 				return fmt.Errorf("--yes is required to write files and create the project non-interactively")
 			}
 			if err := os.WriteFile(manifestPath, data, 0o644); err != nil {
 				return err
 			}
-			// Scaffold the make_srpm target when a template spec needs one.
-			makefile := "not-needed"
-			if mp, ok := makefileParams(res); ok {
-				repoDir := p
-				if abs, err := filepath.Abs(p); err == nil {
-					repoDir = abs
-				}
-				target := filepath.Join(repoDir, ".copr", "Makefile")
-				if _, err := os.Stat(target); err == nil {
-					makefile = "exists:" + target
-				} else if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			if makefileContent != "" {
+				if err := os.MkdirAll(filepath.Dir(makefileTarget), 0o755); err != nil {
 					return err
-				} else if err := os.WriteFile(target, []byte(renderCoprMakefile(mp)), 0o644); err != nil {
-					return err
-				} else {
-					makefile = "wrote:" + target
 				}
+				if err := os.WriteFile(makefileTarget, []byte(makefileContent), 0o644); err != nil {
+					return err
+				}
+				makefile = "wrote:" + makefileTarget
 			}
-			// Reuse the apply logic: create the project and packages.
-			if err := applyManifest(cmd.Context(), app, m, false); err != nil {
-				return err
+			applied := false
+			if !noApply {
+				// Reuse the apply logic: create the project and packages.
+				if err := applyManifest(cmd.Context(), app, m, false); err != nil {
+					return err
+				}
+				applied = true
 			}
 			return renderResult(cmd, &out, map[string]any{
 				"init":               true,
+				"applied":            applied,
 				"manifest":           manifestPath,
 				"makefile":           makefile,
 				"project":            owner + "/" + m.Metadata.Name,
@@ -134,6 +178,8 @@ func newInitCmd(app *App) *cobra.Command {
 	cmd.Flags().StringVar(&owner, "owner", "", "owner of the Copr project")
 	cmd.Flags().StringVar(&name, "name", "", "Copr project name (default: repo name)")
 	chroots = addChrootFlag(app, cmd, "chroots to enable", false)
+	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "preview generated files and planned project without writing or calling Copr")
+	cmd.Flags().BoolVar(&noApply, "no-apply", false, "write local files without creating the Copr project")
 	yes = addYesFlag(cmd, "assume yes", false)
 	return cmd
 }

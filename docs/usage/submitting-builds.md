@@ -116,7 +116,7 @@ for the transition period.
 ## GitHub Actions
 
 For the submits that still run in CI, download a pinned release asset
-(archives are named `coprctl_<version>_<Os>_<Arch>.tar.gz`) and submit with
+(archives are named `coprctl_<version>_<os>_<arch>.tar.gz`) and submit with
 machine output. coprctl reads the credentials from the environment, so the job
 writes nothing to disk:
 
@@ -129,7 +129,7 @@ writes nothing to disk:
     SRPM_PATH: ./foo-1.0-1.src.rpm
   run: |
     curl -sSL -o coprctl.tar.gz \
-      "https://github.com/abn/coprctl/releases/download/v${COPRCTL_VERSION}/coprctl_${COPRCTL_VERSION}_Linux_x86_64.tar.gz"
+      "https://github.com/abn/coprctl/releases/download/v${COPRCTL_VERSION}/coprctl_${COPRCTL_VERSION}_linux_amd64.tar.gz"
     tar xzf coprctl.tar.gz coprctl && chmod +x coprctl
     ./coprctl build submit "$COPR_REPO" \
       --source upload --upload "$SRPM_PATH" \

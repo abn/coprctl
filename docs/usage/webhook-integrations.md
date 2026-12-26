@@ -237,7 +237,7 @@ The scaffolded `srpm` target does three things:
    style tokens map to computed values; anything else becomes a make
    variable to pass on the command line) and packs the sources with
    `git archive`.
-3. Runs `cargo vendor` and writes the `.cargo/config.toml` source override,
+3. Runs `cargo vendor` and appends its source override to `.cargo/config.toml`,
    so the spec's `cargo build --locked --offline` step needs no network.
    That step needs a committed `Cargo.lock` and the network Copr provides
    at srpm time.

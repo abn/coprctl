@@ -4,6 +4,13 @@ This log tracks the evolution of the knowledge base: page additions,
 deprecations, and structural refactors. It does not track software releases
 or implementation milestones; repository changes belong in the commit history.
 
+## 2026-12-26
+
+* **Update**: Fixed the release archive filename in the submitting-builds guide
+  to match GoReleaser's lowercase `<os>_<arch>` naming (`linux_amd64`).
+* **Update**: Noted in the webhook integrations guide that the generated
+  `.copr/Makefile` appends `cargo vendor` output to `.cargo/config.toml`.
+
 ## 2026-12-23
 
 * **Update**: The quick start and the debugging guide say how `build watch` and

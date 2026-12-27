@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.0](https://github.com/abn/coprctl/compare/v1.4.0...v1.5.0) (2026-12-27)
+
+
+### Features
+
+* **try:** isolate network during container preflight rebuild ([ae87e96](https://github.com/abn/coprctl/commit/ae87e964d4ad343cc99c6de03b21a5234ed96755))
+
 ## [1.4.0](https://github.com/abn/coprctl/compare/v1.3.0...v1.4.0) (2026-12-26)
 
 

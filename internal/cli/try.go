@@ -60,12 +60,21 @@ func resolveChrootImage(chroot string) imageMatch {
 	}
 }
 
-// fidelityGap lists what a container preflight does not reproduce, per spec
-// 22.9. It is a required part of the output.
-var fidelityGap = []string{
-	"Mock buildroot minimalism",
-	"enable_net=off",
-	"bootstrap and isolation settings",
+// preflightFidelityGap lists what a local preflight does not reproduce for the
+// selected backend, per spec 22.9. It is a required part of the output.
+func preflightFidelityGap(backend string) []string {
+	if backend == "container" {
+		return []string{
+			"Mock buildroot minimalism",
+			"bootstrap and isolation settings",
+			"enable_net=off on older cached rpmbuilder images (requires OFFLINE_BUILD support)",
+		}
+	}
+	return []string{
+		"Mock buildroot minimalism",
+		"enable_net=off",
+		"bootstrap and isolation settings",
+	}
 }
 
 func newTryCmd(app *App) *cobra.Command {
@@ -163,11 +172,12 @@ func newTryCmd(app *App) *cobra.Command {
 				results = append(results, r)
 			}
 
+			gap := preflightFidelityGap(b.Name())
 			// Fidelity + coverage report (required by spec 22.9).
 			report := map[string]any{
 				"chroots":          results,
 				"coverage":         fmt.Sprintf("%d of %d chroots have a local image", matched, len(targetChroots)),
-				"not_reproduced":   fidelityGap,
+				"not_reproduced":   gap,
 				"filter_not_proof": true,
 			}
 			if len(uncovered) > 0 {
@@ -187,7 +197,7 @@ func newTryCmd(app *App) *cobra.Command {
 					return err
 				}
 				fmt.Fprintf(cmd.OutOrStdout(), "\n%s\nNot reproduced locally: %s\n",
-					report["coverage"], strings.Join(fidelityGap, "; "))
+					report["coverage"], strings.Join(gap, "; "))
 			} else {
 				if err := renderResult(cmd, &out, report); err != nil {
 					return err

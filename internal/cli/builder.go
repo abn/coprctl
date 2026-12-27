@@ -151,7 +151,7 @@ func (c containerBuilder) Preflight(ctx context.Context, spec, chroot string, st
 	if err := fillRebuildStage(root, stage, before); err != nil {
 		return err
 	}
-	return c.run(ctx, spec, chroot, []string{"FROM_SRPM=1", "SOURCES=/sources/" + filepath.Base(stage), "OUTPUT=/sources/.rpmbuild"}, stdout)
+	return c.run(ctx, spec, chroot, []string{"FROM_SRPM=1", "SOURCES=/sources/" + filepath.Base(stage), "OUTPUT=/sources/.rpmbuild", "OFFLINE_BUILD=1"}, stdout)
 }
 
 // srpmTimes maps each SRPM in .rpmbuild to its modification time.

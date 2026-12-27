@@ -44,15 +44,24 @@ in two environment conventions:
 
 `coprctl` mounts your spec directory at `/sources` and overrides
 `OUTPUT=/sources/.rpmbuild` so the produced RPM lands back in your spec
-directory under `.rpmbuild/`. A preflight runs the image twice. The second run
-rebuilds the SRPM the first one wrote, using a temporary directory next to the
-spec as `SOURCES`. That directory holds only the new SRPM and your repository
-files (`.repos`, `.copr`, and similar). The script inside the image
-(`/usr/bin/rpmbuilder`) then:
+directory under `.rpmbuild/`. The script inside the image
+(`/usr/bin/rpmbuilder`) performs:
 
 1. Installs the spec's `BuildRequires` with `dnf builddep`.
 2. Fetches the spec's `SourceN` entries with `spectool --get-files`.
 3. Builds the SRPM with `rpmbuild -bs`, or the full build with `rpmbuild -ba`.
+
+A preflight runs the image twice. The first run passes `SRPM_ONLY=1` to build
+the SRPM. The second run passes `FROM_SRPM=1` and `OFFLINE_BUILD=1`, using a
+temporary directory next to the spec as `SOURCES` that holds only the new
+SRPM and your repository files (`.repos`, `.copr`, and similar). After
+`dnf builddep` installs `BuildRequires`, `rpmbuild --rebuild` runs inside an
+isolated network namespace (via `unshare --net` or `unshare -r --net`). This
+requires a current `quay.io/abn/rpmbuilder` image that supports
+`OFFLINE_BUILD`; older cached images ignore the variable. Loopback (`lo`) is
+left down inside the namespace, and Docker or hosts with restricted
+unprivileged user namespaces may require `--cap-add SYS_ADMIN` or
+`--security-opt seccomp=unconfined`.
 
 Because step 2 fetches remote sources, a spec that references
 `Source0: https://...` works without you vendoring the tarball.

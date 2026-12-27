@@ -174,3 +174,26 @@ func TestFindSpecTopTemplateYieldsToSubdirPlain(t *testing.T) {
 		t.Errorf("error = %q, want the subdir plain spec named, not the top template", err)
 	}
 }
+
+func TestPreflightFidelityGapByBackend(t *testing.T) {
+	containerGap := strings.Join(preflightFidelityGap("container"), "; ")
+	if !strings.Contains(containerGap, "OFFLINE_BUILD") {
+		t.Errorf("container fidelity gap should note OFFLINE_BUILD requirement, got %q", containerGap)
+	}
+	for _, gap := range preflightFidelityGap("container") {
+		if gap == "enable_net=off" {
+			t.Errorf("container fidelity gap must not unconditionally list %q", gap)
+		}
+	}
+	for _, backend := range []string{"native", "mock"} {
+		found := false
+		for _, gap := range preflightFidelityGap(backend) {
+			if gap == "enable_net=off" {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("%s fidelity gap must still list enable_net=off, got %v", backend, preflightFidelityGap(backend))
+		}
+	}
+}

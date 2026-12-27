@@ -129,7 +129,7 @@ func TestContainerPreflightStages(t *testing.T) {
 	}
 	want := [][]string{
 		{"SRPM_ONLY=1", "OUTPUT=/sources/.rpmbuild"},
-		{"FROM_SRPM=1", "SOURCES=/sources/" + filepath.Base(stage), "OUTPUT=/sources/.rpmbuild"},
+		{"FROM_SRPM=1", "SOURCES=/sources/" + filepath.Base(stage), "OUTPUT=/sources/.rpmbuild", "OFFLINE_BUILD=1"},
 	}
 	if !reflect.DeepEqual(rt.envs, want) {
 		t.Errorf("stage envs = %v, want %v", rt.envs, want)

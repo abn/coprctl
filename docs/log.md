@@ -4,6 +4,11 @@ This log tracks the evolution of the knowledge base: page additions,
 deprecations, and structural refactors. It does not track software releases
 or implementation milestones; repository changes belong in the commit history.
 
+## 2026-12-27
+
+* **Update**: Noted in the local builds guide that container preflight rebuilds
+  set `OFFLINE_BUILD=1` to run `rpmbuild --rebuild` without network access.
+
 ## 2026-12-26
 
 * **Update**: Fixed the release archive filename in the submitting-builds guide
